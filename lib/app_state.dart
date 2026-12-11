@@ -1,0 +1,196 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import 'data/compendium.dart';
+import 'data/fivetools_import.dart';
+import 'data/storage.dart';
+import 'models/character.dart';
+
+String newId() {
+  final r = Random.secure();
+  return List.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
+}
+
+/// Result of reading 5e.tools files, before the user picks which books to keep.
+class PendingImport {
+  final SourcePack pack;
+  final List<String> warnings;
+  final int fileCount;
+  PendingImport(this.pack, this.warnings, this.fileCount);
+}
+
+class AppState extends ChangeNotifier {
+  final Storage storage;
+  SourcePack srd;
+  List<SourcePack> imported;
+  List<Character> characters;
+  late Compendium data;
+
+  AppState(this.storage, this.srd, this.imported, this.characters) {
+    _rebuild();
+  }
+
+  static Future<AppState> load() async {
+    final storage = await Storage.open();
+    final raw = await rootBundle.loadString('assets/data/srd52.json');
+    final srd = SourcePack.fromJson(jsonDecode(raw), builtIn: true);
+    final packs = await storage.loadPacks();
+    final chars = await storage.loadCharacters();
+    return AppState(storage, srd, packs, chars);
+  }
+
+  List<SourcePack> get packs => [srd, ...imported];
+
+  void _rebuild() {
+    imported.sort((a, b) => a.info.name.compareTo(b.info.name));
+    characters.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    data = Compendium(packs);
+  }
+
+  Character? character(String id) {
+    for (final c in characters) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  // ---------------- Characters ----------------
+
+  Character createCharacter() {
+    final c = Character(id: newId(), name: 'New character');
+    characters.insert(0, c);
+    storage.saveCharacter(c);
+    notifyListeners();
+    return c;
+  }
+
+  /// Call after changing a character in place.
+  void save(Character c) {
+    c.updatedAt = DateTime.now();
+    storage.saveCharacter(c);
+    notifyListeners();
+  }
+
+  Future<void> deleteCharacter(Character c) async {
+    characters.removeWhere((x) => x.id == c.id);
+    await storage.deleteCharacter(c.id);
+    notifyListeners();
+  }
+
+  Character duplicate(Character c) {
+    final copy = c.copy()
+      ..id = newId()
+      ..name = '${c.name} (copy)'
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+    characters.insert(0, copy);
+    storage.saveCharacter(copy);
+    notifyListeners();
+    return copy;
+  }
+
+  /// The export only holds the player's choices and references (id, name,
+  /// source) to game content, never the text of imported books.
+  String exportCharacter(Character c) => const JsonEncoder.withIndent('  ').convert(c.toJson());
+
+  /// Reads a shared character file. Returns the new character.
+  Character importCharacter(String content) {
+    final j = jsonDecode(content);
+    if (j is! Map || j['format'] != characterFormat) {
+      throw const FormatException('This is not a character file from this app.');
+    }
+    final c = Character.fromJson(Map<String, dynamic>.from(j));
+    if (c.id.isEmpty || character(c.id) != null) c.id = newId();
+    c.updatedAt = DateTime.now();
+    characters.insert(0, c);
+    storage.saveCharacter(c);
+    notifyListeners();
+    return c;
+  }
+
+  // ---------------- 5e.tools data ----------------
+
+  /// File names worth reading when the user points at a 5e.tools data folder.
+  static bool _wanted(String rel) {
+    // Only the standard layout: top-level files plus the class/ and spells/
+    // folders. Other folders (homebrew, other tools' data) are skipped.
+    final r = rel.replaceAll('\\', '/').toLowerCase();
+    final name = p.basename(r);
+    if (r == 'class/$name') return name.startsWith('class-');
+    if (r == 'spells/$name') return name.startsWith('spells-') || name == 'sources.json';
+    if (r != name) return false;
+    return const {
+      'races.json',
+      'backgrounds.json',
+      'feats.json',
+      'items.json',
+      'items-base.json',
+    }.contains(name);
+  }
+
+  /// Finds the relevant JSON files inside a 5e.tools checkout or data folder.
+  static Future<List<String>> findDataFiles(String folder) async {
+    var dir = Directory(folder);
+    final nested = Directory(p.join(folder, 'data'));
+    if (await nested.exists()) dir = nested;
+    final out = <String>[];
+    await for (final f in dir.list(recursive: true, followLinks: false)) {
+      if (f is File && f.path.endsWith('.json') && _wanted(p.relative(f.path, from: dir.path))) {
+        out.add(f.path);
+      }
+    }
+    out.sort();
+    return out;
+  }
+
+  /// Reads and converts 5e.tools files in a background isolate.
+  Future<PendingImport> readFiveTools(List<String> paths) {
+    return Isolate.run(() {
+      final importer = FiveToolsImporter();
+      for (final path in paths) {
+        try {
+          importer.addFile(p.basename(path), jsonDecode(File(path).readAsStringSync()));
+        } catch (e) {
+          importer.warnings.add('${p.basename(path)}: could not read ($e)');
+        }
+      }
+      final pack = importer.build(id: 'tmp', name: 'tmp');
+      return PendingImport(pack, importer.warnings, paths.length);
+    });
+  }
+
+  /// Stores the chosen books from a pending import on this device.
+  Future<SourcePack> commitImport(PendingImport pending, Set<String> books, String name) async {
+    final info = SourceInfo(
+      id: 'import-${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      license: 'Imported from your own 5e.tools data. Stored on this device only.',
+    );
+    final pack = await storage.savePack(pending.pack.onlySources(books, info: info));
+    imported.add(pack);
+    _rebuild();
+    notifyListeners();
+    return pack;
+  }
+
+  Future<void> removePack(SourcePack pack) async {
+    await storage.deletePack(pack);
+    imported.remove(pack);
+    _rebuild();
+    notifyListeners();
+  }
+}
+
+/// Makes [AppState] available to widgets below it.
+class AppScope extends InheritedNotifier<AppState> {
+  const AppScope({super.key, required AppState state, required super.child}) : super(notifier: state);
+
+  static AppState of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+}
