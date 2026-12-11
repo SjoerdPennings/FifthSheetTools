@@ -457,6 +457,10 @@ class ItemDef extends Entry {
   final double? cost, weight;
   final WeaponInfo? weapon;
   final ArmorInfo? armor;
+
+  /// Item groups from the data, e.g. instrument, artisan, gaming,
+  /// focus-arcane, focus-druidic, focus-holy. See [Compendium.itemKinds].
+  final List<String> kinds;
   ItemDef({
     required this.id,
     required this.name,
@@ -467,6 +471,7 @@ class ItemDef extends Entry {
     this.text = '',
     this.weapon,
     this.armor,
+    this.kinds = const [],
   });
 
   factory ItemDef.fromJson(Map<String, dynamic> j) => ItemDef(
@@ -479,6 +484,7 @@ class ItemDef extends Entry {
     text: _str(j['text']),
     weapon: j['weapon'] is Map ? WeaponInfo.fromJson(Map<String, dynamic>.from(j['weapon'])) : null,
     armor: j['armor'] is Map ? ArmorInfo.fromJson(Map<String, dynamic>.from(j['armor'])) : null,
+    kinds: _strings(j['kinds']),
   );
 
   Map<String, dynamic> toJson() => {
@@ -491,6 +497,7 @@ class ItemDef extends Entry {
     'text': text,
     if (weapon != null) 'weapon': weapon!.toJson(),
     if (armor != null) 'armor': armor!.toJson(),
+    if (kinds.isNotEmpty) 'kinds': kinds,
   };
 }
 
@@ -781,6 +788,63 @@ class Compendium {
     }
     return null;
   }
+
+  /// The groups an item belongs to, used for "of your choice" equipment.
+  /// Uses the kinds recorded on import, plus the standard 2024 item names
+  /// for data that has none (such as the SRD).
+  Set<String> itemKinds(ItemDef i) {
+    final out = {...i.kinds};
+    final w = i.weapon;
+    if (w != null) {
+      final cat = w.martial ? 'martial' : 'simple';
+      out.add('weapon-$cat');
+      if (!w.ranged) out.add('weapon-$cat-melee');
+    }
+    if (out.isEmpty) {
+      var n = i.name.toLowerCase().replaceAll(RegExp(r'\(.*?\)?$'), '').replaceAll(')', '').trim();
+      n = n.replaceFirst(RegExp(r'^(musical instrument|gaming set|holy symbol|arcane focus|druidic focus),\s*'), '');
+      for (final e in _kindNames.entries) {
+        if (e.value.contains(n)) out.add(e.key);
+      }
+    }
+    return out;
+  }
+
+  static const _kindNames = {
+    'instrument': {'bagpipes', 'drum', 'dulcimer', 'flute', 'horn', 'lute', 'lyre', 'pan flute', 'shawm', 'viol'},
+    'gaming': {
+      'dice',
+      'dice set',
+      'dragonchess',
+      'dragonchess set',
+      'playing cards',
+      'playing card set',
+      'three-dragon ante',
+      'three-dragon ante set',
+    },
+    'artisan': {
+      "alchemist's supplies",
+      "brewer's supplies",
+      "calligrapher's supplies",
+      "carpenter's tools",
+      "cartographer's tools",
+      "cobbler's tools",
+      "cook's utensils",
+      "glassblower's tools",
+      "jeweler's tools",
+      "leatherworker's tools",
+      "mason's tools",
+      "painter's supplies",
+      "potter's tools",
+      "smith's tools",
+      "tinker's tools",
+      "weaver's tools",
+      "woodcarver's tools",
+    },
+    'focus-arcane': {'crystal', 'orb', 'rod', 'staff', 'wand'},
+    'focus-druidic': {'sprig of mistletoe', 'wooden staff', 'yew wand'},
+    'focus-holy': {'amulet', 'emblem', 'reliquary'},
+  };
 
   /// Finds a feat by its display name, e.g. "Magic Initiate (Cleric)" -> Magic Initiate.
   FeatDef? featByName(String name) {
