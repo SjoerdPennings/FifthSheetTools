@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'data/compendium.dart';
 import 'data/fivetools_import.dart';
+import 'data/source_names.dart';
 import 'data/storage.dart';
 import 'models/character.dart';
 
@@ -160,23 +161,70 @@ class AppState extends ChangeNotifier {
           importer.warnings.add('${p.basename(path)}: could not read ($e)');
         }
       }
-      final pack = importer.build(id: 'tmp', name: 'tmp');
+      final built = importer.build(id: 'tmp', name: 'tmp');
+      final fromFiles = _readBookNames(paths);
+      final names = {for (final s in built.sourceCounts.keys) s: sourceName(s, fromFiles)};
+      final pack = SourcePack.fromJson(built.toJson()..['bookNames'] = names);
       return PendingImport(pack, importer.warnings, paths.length);
     });
   }
 
-  /// Stores the chosen books from a pending import on this device.
-  Future<SourcePack> commitImport(PendingImport pending, Set<String> books, String name) async {
-    final info = SourceInfo(
-      id: 'import-${DateTime.now().millisecondsSinceEpoch}',
-      name: name,
-      license: 'Imported from your own 5e.tools data. Stored on this device only.',
-    );
-    final pack = await storage.savePack(pending.pack.onlySources(books, info: info));
-    imported.add(pack);
+  /// Book names from books.json and adventures.json next to the picked
+  /// files (or in the data folder above them).
+  static Map<String, String> _readBookNames(List<String> paths) {
+    final dirs = <String>{};
+    for (final path in paths) {
+      var d = p.dirname(path);
+      for (var i = 0; i < 3; i++) {
+        dirs.add(d);
+        d = p.dirname(d);
+      }
+    }
+    final out = <String, String>{};
+    for (final d in dirs) {
+      for (final (file, key) in const [('books.json', 'book'), ('adventures.json', 'adventure')]) {
+        final f = File(p.join(d, file));
+        if (!f.existsSync()) continue;
+        try {
+          final list = (jsonDecode(f.readAsStringSync()) as Map)[key] as List;
+          for (final b in list.whereType<Map>()) {
+            final src = b['source']?.toString() ?? b['id']?.toString();
+            if (src != null && b['name'] != null) out[src] = b['name'].toString();
+          }
+        } catch (_) {}
+      }
+    }
+    return out;
+  }
+
+  /// Stores the chosen books from a pending import on this device. Published
+  /// books and Unearthed Arcana playtest material are kept as separate packs
+  /// so either can be removed on its own.
+  Future<List<SourcePack>> commitImport(PendingImport pending, Set<String> books, String name) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final published = books.where((b) => !isPlaytest(b)).toSet();
+    final playtest = books.where(isPlaytest).toSet();
+    final saved = <SourcePack>[];
+    if (published.isNotEmpty) {
+      saved.add(await storage.savePack(pending.pack.onlySources(published,
+          info: SourceInfo(
+            id: 'import-$stamp',
+            name: name,
+            license: 'Imported from your own 5e.tools data. Stored on this device only.',
+          ))));
+    }
+    if (playtest.isNotEmpty) {
+      saved.add(await storage.savePack(pending.pack.onlySources(playtest,
+          info: SourceInfo(
+            id: 'import-$stamp-ua',
+            name: 'Unearthed Arcana (playtest)',
+            license: 'Playtest material imported from your own 5e.tools data. Stored on this device only.',
+          ))));
+    }
+    imported.addAll(saved);
     _rebuild();
     notifyListeners();
-    return pack;
+    return saved;
   }
 
   Future<void> removePack(SourcePack pack) async {

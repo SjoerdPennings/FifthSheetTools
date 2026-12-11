@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dnd_sheet/data/compendium.dart';
 import 'package:dnd_sheet/data/fivetools_import.dart';
+import 'package:dnd_sheet/data/source_names.dart';
 import 'package:dnd_sheet/models/character.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -139,5 +140,16 @@ void main() {
     expect(s.slots.take(3), [4, 3, 2]);
     expect(s.maxHp, 6 + 2 + 4 * (4 + 2)); // d6, Con 14
     expect(s.missing, isEmpty);
+  });
+
+  test('source names and playtest detection', () {
+    expect(sourceName('XPHB'), "Player's Handbook (2024)");
+    expect(sourceName('ABC', {'ABC': 'A Book'}), 'A Book');
+    expect(sourceName('UA2020SpellsAndMagicTattoos'), 'Unearthed Arcana 2020: Spells and Magic Tattoos');
+    expect(sourceName('UAModernMagic'), 'Unearthed Arcana: Modern Magic');
+    expect(isPlaytest('UA2021DraconicOptions'), isTrue);
+    expect(isPlaytest('XUA2024PlayerHandbook'), isTrue);
+    expect(isPlaytest('UA'), isTrue);
+    expect(isPlaytest('XPHB'), isFalse);
   });
 }
