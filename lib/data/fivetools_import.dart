@@ -496,7 +496,7 @@ class FiveToolsImporter {
             }
           }
         }
-        opts.add(key == '_' ? names.join(', ') : '($key) ${names.join(', ')}');
+        opts.add(key == '_' ? names.join(', ') : '(${key.toUpperCase()}) ${names.join(', ')}');
       });
       parts.add(opts.length > 1 ? 'Choose ${opts.join('; or ')}' : opts.join());
     }
@@ -871,6 +871,11 @@ class FiveToolsImporter {
       text: entriesToMarkdown(i['entries']),
       weapon: weapon,
       armor: armor,
+      kinds: [
+        ?const {'INS': 'instrument', 'AT': 'artisan', 'GS': 'gaming'}[type],
+        if (type == 'SCF')
+          ?const {'arcane': 'focus-arcane', 'druid': 'focus-druidic', 'holy': 'focus-holy'}[_str(i['scfType'])],
+      ],
     );
   }
 }

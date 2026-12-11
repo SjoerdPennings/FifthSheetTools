@@ -54,7 +54,7 @@ class _WizardScreenState extends State<WizardScreen> {
     ('Species', _speciesStep, () => c.species == null ? 'Choose a species.' : null),
     ('Ability scores', _abilityStep, _abilityProblem),
     ('Skills', _skillsStep, _skillsProblem),
-    ('Equipment', _equipmentStep, () => null),
+    ('Equipment', _equipmentStep, _equipmentProblem),
     if (_isCaster) ('Spells', _spellsStep, () => null),
     ('Details', _detailsStep, () => null),
   ];
@@ -121,6 +121,7 @@ class _WizardScreenState extends State<WizardScreen> {
               c.classes = [ClassLevel(ref: e.ref, level: level)];
               _classSkills.clear();
               _classOption = null;
+            _picked.removeWhere((k, _) => k.startsWith('class/'));
               _cantrips.clear();
               _prepared.clear();
               _assigned.updateAll((k, v) => null);
@@ -169,8 +170,9 @@ class _WizardScreenState extends State<WizardScreen> {
               _plusOneEach = false;
               _classSkills.removeAll(e.skills);
               _backgroundOption = null;
+            _picked.removeWhere((k, _) => k.startsWith('bg/'));
               if (e.abilities.isEmpty) c.backgroundBonus = {};
-            _suggestBonus(e);
+              _suggestBonus(e);
             }),
           ),
         ),
@@ -185,9 +187,7 @@ class _WizardScreenState extends State<WizardScreen> {
     final text = _class?.primaryAbility.toLowerCase() ?? '';
     final main = bg.abilities.where((a) => text.contains(abilityNames[a]!.toLowerCase())).firstOrNull;
     if (main == null) return;
-    final second = bg.abilities.contains('con') && main != 'con'
-        ? 'con'
-        : bg.abilities.firstWhere((a) => a != main);
+    final second = bg.abilities.contains('con') && main != 'con' ? 'con' : bg.abilities.firstWhere((a) => a != main);
     c.backgroundBonus = {main: 2, second: 1};
   }
 
@@ -476,7 +476,35 @@ class _WizardScreenState extends State<WizardScreen> {
 
   // ---------------------------------------------------------------- Equipment
 
-  Widget _optionGroup(String title, String text, String? selected, ValueChanged<String> onSelect) {
+  /// Items picked for "of your choice" entries, keyed by group, option and index.
+  final Map<String, ItemDef> _picked = {};
+
+  String get _classEquipment => _class?.startingEquipment ?? '';
+  String get _bgEquipment => _bg?.equipment ?? '';
+
+  EquipmentOption? _selected(String text, String? letter) {
+    if (letter == null) return null;
+    for (final o in parseEquipment(text, data)) {
+      if (o.letter == letter) return o;
+    }
+    return null;
+  }
+
+  String? _equipmentProblem() {
+    for (final (group, text, letter) in [
+      ('class', _classEquipment, _classOption),
+      ('bg', _bgEquipment, _backgroundOption),
+    ]) {
+      final o = _selected(text, letter);
+      if (o == null) continue;
+      for (var i = 0; i < o.choices.length; i++) {
+        if (_picked['$group/${o.letter}/$i'] == null) return 'Choose: ${o.choices[i].label}.';
+      }
+    }
+    return null;
+  }
+
+  Widget _optionGroup(String group, String title, String text, String? selected, ValueChanged<String> onSelect) {
     final options = parseEquipment(text, data);
     if (options.isEmpty) return const SizedBox.shrink();
     return Section(
@@ -489,16 +517,53 @@ class _WizardScreenState extends State<WizardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final o in options)
+            for (final o in options) ...[
               RadioListTile<String>(
                 value: o.letter,
                 title: Text(options.length > 1 ? 'Option ${o.letter}' : 'Starting equipment'),
                 subtitle: Text(o.text),
               ),
+              if (o.letter == selected)
+                for (var i = 0; i < o.choices.length; i++) _choiceButton('$group/${o.letter}/$i', o.choices[i]),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Widget _choiceButton(String key, ItemChoice choice) {
+    final picked = _picked[key];
+    final options = choice.options(data);
+    return Padding(
+      padding: const EdgeInsets.only(left: 56, bottom: 8),
+      child: Row(
+        children: [
+          Flexible(child: Text('${choice.quantity > 1 ? '${choice.quantity} × ' : ''}${choice.label}:')),
+          const SizedBox(width: 12),
+          options.isEmpty
+              ? const Text('none in your game data')
+              : picked == null
+              ? FilledButton.tonal(onPressed: () => _pickChoice(key, choice, options), child: const Text('Choose…'))
+              : OutlinedButton.icon(
+                  icon: const Icon(Icons.check),
+                  label: Text(picked.name),
+                  onPressed: () => _pickChoice(key, choice, options),
+                ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickChoice(String key, ItemChoice choice, List<ItemDef> options) async {
+    final pick = await pickEntry<ItemDef>(
+      context,
+      title: choice.label,
+      entries: options,
+      subtitle: itemLine,
+      details: describeItem,
+    );
+    if (pick != null) setState(() => _picked[key] = pick);
   }
 
   Widget _equipmentStep() {
@@ -507,19 +572,22 @@ class _WizardScreenState extends State<WizardScreen> {
       children: [
         _intro(
           'Pick a starting package from your class and from your background. Packages that are only gold '
-          'let you buy your own gear later. You can also skip this and fill in the Inventory tab yourself.',
+          'let you buy your own gear later. Where a package lets you choose an item, pick it below the option. '
+          'You can also skip this and fill in the Inventory tab yourself.',
         ),
-        if (cls != null && cls.startingEquipment.isNotEmpty)
+        if (cls != null && _classEquipment.isNotEmpty)
           _optionGroup(
+            'class',
             '${cls.name} equipment',
-            cls.startingEquipment,
+            _classEquipment,
             _classOption,
             (v) => setState(() => _classOption = v),
           ),
-        if (bg != null && bg.equipment.isNotEmpty)
+        if (bg != null && _bgEquipment.isNotEmpty)
           _optionGroup(
+            'bg',
             '${bg.name} equipment',
-            bg.equipment,
+            _bgEquipment,
             _backgroundOption,
             (v) => setState(() => _backgroundOption = v),
           ),
@@ -528,17 +596,27 @@ class _WizardScreenState extends State<WizardScreen> {
   }
 
   void _applyEquipment() {
-    void add(String text, String? letter) {
-      if (letter == null) return;
-      for (final o in parseEquipment(text, data)) {
-        if (o.letter != letter) continue;
-        c.inventory.addAll(o.items);
-        o.coins.forEach((k, v) => c.currency[k] = (c.currency[k] ?? 0) + v);
+    for (final (group, text, letter) in [
+      ('class', _classEquipment, _classOption),
+      ('bg', _bgEquipment, _backgroundOption),
+    ]) {
+      final o = _selected(text, letter);
+      if (o == null) continue;
+      c.inventory.addAll(o.items);
+      o.coins.forEach((k, v) => c.currency[k] = (c.currency[k] ?? 0) + v);
+      for (var i = 0; i < o.choices.length; i++) {
+        final def = _picked['$group/${o.letter}/$i'];
+        if (def == null) continue;
+        c.inventory.add(
+          InventoryItem(
+            name: def.name,
+            ref: def.ref,
+            quantity: o.choices[i].quantity,
+            equipped: def.weapon != null || def.armor != null,
+          ),
+        );
       }
     }
-
-    add(_class?.startingEquipment ?? '', _classOption);
-    add(_bg?.equipment ?? '', _backgroundOption);
   }
 
   // ---------------------------------------------------------------- Spells
