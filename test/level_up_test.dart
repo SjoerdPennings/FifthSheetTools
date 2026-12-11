@@ -20,17 +20,23 @@ void main() {
     expect(featAbilityIncrease(data.featByName('Alert')!), isNull);
   });
 
-  Future<AppState> pump(WidgetTester tester, Character Function(Compendium) make, {Size size = const Size(1400, 1000)}) async {
+  Future<AppState> pump(
+    WidgetTester tester,
+    Character Function(Compendium) make, {
+    Size size = const Size(1400, 1000),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final state = AppState(Storage(Directory.systemTemp.createTempSync('lvl')), srd, [], []);
     final c = make(state.data);
     state.addCharacter(c);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => AppScope(state: state, child: child!),
-      home: SheetScreen(characterId: c.id),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => AppScope(state: state, child: child!),
+        home: SheetScreen(characterId: c.id),
+      ),
+    );
     return state;
   }
 
@@ -44,8 +50,10 @@ void main() {
       ClassLevel(ref: d.classes.firstWhere((c) => c.name == name).ref, level: level);
 
   testWidgets('fighter 3 -> 4 takes an Ability Score Improvement', (tester) async {
-    final state = await pump(tester, (d) => Character(id: 'f', name: 'Bruna', classes: [cls(d, 'Fighter', 3)])
-      ..baseScores['str'] = 16);
+    final state = await pump(
+      tester,
+      (d) => Character(id: 'f', name: 'Bruna', classes: [cls(d, 'Fighter', 3)])..baseScores['str'] = 16,
+    );
     await tester.tap(find.text('Level up to 4'));
     await tester.pumpAndSettle();
     await next(tester); // class: Fighter preselected
@@ -99,10 +107,15 @@ void main() {
   });
 
   testWidgets('short rest spends a Hit Die', (tester) async {
-    final state = await pump(tester, (d) => Character(id: 'r', name: 'Rest', classes: [cls(d, 'Fighter', 4)])..currentHp = 5);
+    final state = await pump(
+      tester,
+      (d) => Character(id: 'r', name: 'Rest', classes: [cls(d, 'Fighter', 4)])..currentHp = 5,
+    );
     await tester.tap(find.text('Short rest'));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.widgetWithText(Row, 'Hit Dice to spend'), matching: find.byIcon(Icons.add)));
+    await tester.tap(
+      find.descendant(of: find.widgetWithText(Row, 'Hit Dice to spend'), matching: find.byIcon(Icons.add)),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Roll 1d10'));
     await tester.pumpAndSettle();

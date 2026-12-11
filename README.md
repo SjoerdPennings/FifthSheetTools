@@ -37,3 +37,11 @@ This work includes material from the System Reference Document 5.2.1
 https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
 Commons Attribution 4.0 International License, available at
 https://creativecommons.org/licenses/by/4.0/legalcode.
+
+## Foundry VTT export
+
+"Export for Foundry VTT…" (character menu) writes a dnd5e actor file. In
+Foundry, create a Character actor, right-click it in the Actors sidebar and
+choose **Import Data**. Items carry Plutonium flags (`page`, `source`, `hash`)
+so Plutonium can match them to your 5e.tools data; only SRD descriptions are
+written into the file.

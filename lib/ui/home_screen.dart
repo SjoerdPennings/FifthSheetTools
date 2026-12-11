@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/foundry_export.dart';
 import '../models/character.dart';
 import 'sheet_screen.dart';
 import 'sources_screen.dart';
@@ -25,6 +26,43 @@ Future<void> exportCharacter(BuildContext context, Character c) async {
   if (!path.contains('.')) path = '$path.$characterFileExtension';
   await File(path).writeAsString(state.exportCharacter(c));
   messenger.showSnackBar(SnackBar(content: Text('Saved ${c.name} to $path')));
+}
+
+/// Saves a Foundry VTT (dnd5e) actor file and explains how to load it.
+Future<void> exportFoundry(BuildContext context, Character c) async {
+  final state = AppScope.of(context);
+  final safe = c.name.trim().isEmpty ? 'character' : c.name.trim().replaceAll(RegExp(r'[^\w\- ]'), '');
+  final loc = await getSaveLocation(
+    suggestedName: '$safe.foundry.json',
+    acceptedTypeGroups: const [
+      XTypeGroup(label: 'Foundry actor', extensions: ['json']),
+    ],
+  );
+  if (loc == null) return;
+  var path = loc.path;
+  if (!path.toLowerCase().endsWith('.json')) path = '$path.json';
+  await File(path).writeAsString(FoundryExporter(state.data, c).toJson());
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Saved for Foundry VTT'),
+      content: SizedBox(
+        width: 520,
+        child: MarkdownText(
+          'Saved to $path\n\n'
+          '**To load it in Foundry (dnd5e system):**\n'
+          '- In the Actors sidebar, create a new Character actor (any name).\n'
+          '- Right-click it and choose **Import Data**, then pick this file.\n\n'
+          'The actor gets your ability scores, Hit Points, skills, coins, class levels, species, background, '
+          'feats, spells and equipment. Every item is tagged with its 5e.tools source, so **Plutonium** '
+          'recognises it and can supply the full rules text from your own 5e.tools data. '
+          'Rules text from imported books is not written into the file.',
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+    ),
+  );
 }
 
 class HomeScreen extends StatelessWidget {
@@ -64,37 +102,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _chooseLayout(BuildContext context) async {
-    final state = AppScope.of(context);
-    final simple = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Character sheet layout'),
-        children: [
-          RadioGroup<bool>(
-            groupValue: state.simpleLayout,
-            onChanged: (v) => Navigator.pop(ctx, v),
-            child: const Column(
-              children: [
-                RadioListTile<bool>(
-                  value: true,
-                  title: Text('Simple'),
-                  subtitle: Text('One page with the essentials and plain explanations. Good if you are new to D&D.'),
-                ),
-                RadioListTile<bool>(
-                  value: false,
-                  title: Text('Full'),
-                  subtitle: Text('Every number and option, organised in tabs.'),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-    if (simple != null) state.setSimpleLayout(simple);
-  }
-
   void _about(BuildContext context) {
     final srd = AppScope.of(context).srd.info;
     showAboutDialog(
@@ -131,11 +138,6 @@ class HomeScreen extends StatelessWidget {
             tooltip: 'Game data',
             icon: const Icon(Icons.menu_book_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen())),
-          ),
-          IconButton(
-            tooltip: state.simpleLayout ? 'Sheets use the simple layout' : 'Sheets use the full layout',
-            icon: Icon(state.simpleLayout ? Icons.view_agenda_outlined : Icons.dashboard_outlined),
-            onPressed: () => _chooseLayout(context),
           ),
           IconButton(tooltip: 'About', icon: const Icon(Icons.info_outline), onPressed: () => _about(context)),
         ],
@@ -191,6 +193,8 @@ class HomeScreen extends StatelessWidget {
                             switch (v) {
                               case 'export':
                                 await exportCharacter(context, c);
+                              case 'foundry':
+                                await exportFoundry(context, c);
                               case 'duplicate':
                                 state.duplicate(c);
                               case 'delete':
@@ -205,6 +209,7 @@ class HomeScreen extends StatelessWidget {
                           },
                           itemBuilder: (_) => const [
                             PopupMenuItem(value: 'export', child: Text('Export to file…')),
+                            PopupMenuItem(value: 'foundry', child: Text('Export for Foundry VTT…')),
                             PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
                             PopupMenuItem(value: 'delete', child: Text('Delete')),
                           ],

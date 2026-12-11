@@ -4,10 +4,9 @@ import '../app_state.dart';
 import '../models/character.dart';
 import '../models/rules.dart';
 import 'build_tab.dart';
-import 'home_screen.dart' show exportCharacter;
+import 'home_screen.dart' show exportCharacter, exportFoundry;
 import 'level_up_screen.dart';
 import 'rest_dialogs.dart';
-import 'simple_sheet.dart';
 import 'sheet_tabs.dart';
 import 'widgets.dart';
 
@@ -54,10 +53,7 @@ class SheetScreen extends StatefulWidget {
   final String characterId;
   final int initialTab;
 
-  /// Show the full tabbed sheet even when the simple layout is chosen
-  /// (used for "Change choices" from the simple sheet).
-  final bool forceFull;
-  const SheetScreen({super.key, required this.characterId, this.initialTab = 0, this.forceFull = false});
+  const SheetScreen({super.key, required this.characterId, this.initialTab = 0});
 
   @override
   State<SheetScreen> createState() => _SheetScreenState();
@@ -120,35 +116,16 @@ class _SheetScreenState extends State<SheetScreen> {
           Text(c.summary, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis),
       ],
     );
-    final simple = state.simpleLayout && !widget.forceFull;
     final menu = PopupMenuButton<String>(
       onSelected: (v) {
         if (v == 'export') exportCharacter(context, c);
-        if (v == 'layout') state.setSimpleLayout(!state.simpleLayout);
+        if (v == 'foundry') exportFoundry(context, c);
       },
-      itemBuilder: (_) => [
-        if (!widget.forceFull)
-          PopupMenuItem(
-            value: 'layout',
-            child: Text(simple ? 'Switch to the full layout' : 'Switch to the simple layout'),
-          ),
-        const PopupMenuItem(value: 'export', child: Text('Export to file…')),
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'export', child: Text('Export to file…')),
+        PopupMenuItem(value: 'foundry', child: Text('Export for Foundry VTT…')),
       ],
     );
-
-    if (simple) {
-      return Scaffold(
-        appBar: AppBar(title: title, actions: [..._actions(context, c, s), menu]),
-        body: SimpleSheet(
-          c: c,
-          s: s,
-          edit: edit,
-          onEditChoices: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => SheetScreen(characterId: c.id, initialTab: 1, forceFull: true)),
-          ),
-        ),
-      );
-    }
 
     return DefaultTabController(
       length: _tabs.length,
