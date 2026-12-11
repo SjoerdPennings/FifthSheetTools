@@ -110,6 +110,13 @@ class ClassDef extends Entry {
   /// was not imported. It is not offered as a class choice.
   final bool subclassOnly;
 
+  /// For reskinned classes (e.g. World of Warcraft's Mage), the class it is
+  /// based on, like "Wizard|XPHB". Empty otherwise.
+  final String reskinOf;
+
+  /// Tasha's sidekick classes, meant for companions rather than players.
+  final bool sidekick;
+
   ClassDef({
     required this.id,
     required this.name,
@@ -129,6 +136,8 @@ class ClassDef extends Entry {
     this.table = const {},
     required this.subclasses,
     this.subclassOnly = false,
+    this.reskinOf = '',
+    this.sidekick = false,
   });
 
   factory ClassDef.fromJson(Map<String, dynamic> j) => ClassDef(
@@ -152,6 +161,8 @@ class ClassDef extends Entry {
     ),
     subclasses: ((j['subclasses'] as List?) ?? []).map((e) => SubclassDef.fromJson(e)).toList(),
     subclassOnly: j['subclassOnly'] == true,
+    reskinOf: _str(j['reskinOf']),
+    sidekick: j['sidekick'] == true,
   );
 
   Map<String, dynamic> toJson() => {
@@ -173,6 +184,8 @@ class ClassDef extends Entry {
     'table': table,
     'subclasses': subclasses.map((s) => s.toJson()).toList(),
     if (subclassOnly) 'subclassOnly': true,
+    if (reskinOf.isNotEmpty) 'reskinOf': reskinOf,
+    if (sidekick) 'sidekick': true,
   };
 
   /// Value of a class table column at a level, using the closest lower level.
@@ -788,6 +801,21 @@ class Compendium {
     }
     return null;
   }
+
+  /// A class that only re-themes another one.
+  bool isReskin(ClassDef c) => c.reskinOf.isNotEmpty;
+
+  /// A sidekick class (also recognised by name in imports made before the
+  /// flag was recorded).
+  bool isSidekick(ClassDef c) => c.sidekick || c.name.toLowerCase().endsWith(' sidekick');
+
+  /// Filters for class lists: replaced versions, reskins and sidekicks are
+  /// hidden by default.
+  List<(String, bool Function(ClassDef))> get classFilters => [
+    ('Hide versions replaced by 2024 rules', (c) => !isSuperseded(c)),
+    ('Hide reskins', (c) => !isReskin(c)),
+    ('Hide sidekicks', (c) => !isSidekick(c)),
+  ];
 
   /// The groups an item belongs to, used for "of your choice" equipment.
   /// Uses the kinds recorded on import, plus the standard 2024 item names

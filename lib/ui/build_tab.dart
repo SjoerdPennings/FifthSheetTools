@@ -198,10 +198,14 @@ class BuildTab extends StatelessWidget {
                 final taken = c.classes.map((e) => e.ref.id).toSet();
                 final pick = await pickEntry<ClassDef>(
                   context,
-                  data: data,
                   title: 'Class',
                   entries: data.classes.where((e) => !taken.contains(e.id)).toList(),
-                  subtitle: (e) => 'd${e.hitDie} · ${e.primaryAbility}',
+                  filters: data.classFilters,
+                  subtitle: (e) => [
+                    'd${e.hitDie} · ${e.primaryAbility}',
+                    if (e.reskinOf.isNotEmpty) 'reskin of ${e.reskinOf.split('|').first}',
+                    if (data.isSidekick(e)) 'sidekick',
+                  ].join(' · '),
                   details: describeClass,
                 );
                 if (pick == null) return;

@@ -59,6 +59,12 @@ class _WizardScreenState extends State<WizardScreen> {
     ('Details', _detailsStep, () => null),
   ];
 
+  String _classSubtitle(ClassDef e) => [
+    'd${e.hitDie} · ${e.primaryAbility}',
+    if (e.reskinOf.isNotEmpty) 'reskin of ${e.reskinOf.split('|').first}',
+    if (data.isSidekick(e)) 'sidekick',
+  ].join(' · ');
+
   bool get _isCaster => _cantripCount > 0 || _preparedCount > 0;
 
   // ---------------------------------------------------------------- Class
@@ -113,15 +119,15 @@ class _WizardScreenState extends State<WizardScreen> {
             inline: true,
             selectedId: cls?.id,
             entries: data.classes,
-            filters: [newestFilter(data)],
-            subtitle: (e) => 'd${e.hitDie} · ${e.primaryAbility}',
+            filters: data.classFilters,
+            subtitle: _classSubtitle,
             details: describeClass,
             onPick: (e) => setState(() {
               final level = cl?.level ?? 1;
               c.classes = [ClassLevel(ref: e.ref, level: level)];
               _classSkills.clear();
               _classOption = null;
-            _picked.removeWhere((k, _) => k.startsWith('class/'));
+              _picked.removeWhere((k, _) => k.startsWith('class/'));
               _cantrips.clear();
               _prepared.clear();
               _assigned.updateAll((k, v) => null);
@@ -170,7 +176,7 @@ class _WizardScreenState extends State<WizardScreen> {
               _plusOneEach = false;
               _classSkills.removeAll(e.skills);
               _backgroundOption = null;
-            _picked.removeWhere((k, _) => k.startsWith('bg/'));
+              _picked.removeWhere((k, _) => k.startsWith('bg/'));
               if (e.abilities.isEmpty) c.backgroundBonus = {};
               _suggestBonus(e);
             }),

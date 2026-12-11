@@ -331,10 +331,18 @@ class FiveToolsImporter {
           features: features,
           table: _classTable(c['classTableGroups']),
           subclasses: subclasses,
+          reskinOf: _reskinOf(c['reskinOf']),
+          sidekick: c['isSidekick'] == true,
         ),
       );
     }
     return out;
+  }
+
+  String _reskinOf(Object? v) {
+    if (v is List && v.isNotEmpty) v = v.first;
+    if (v is Map) return '${_str(v['name'])}|${_str(v['source'])}';
+    return _str(v);
   }
 
   Feature? _findClassFeature(String uid, String className, String classSource) {
