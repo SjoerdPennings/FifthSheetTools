@@ -131,7 +131,12 @@ class FoundryExporter {
     Map<String, dynamic> system, {
     required Map<String, dynamic> flags,
     String? id,
-  }) => {'_id': id ?? _id(), 'name': name, 'type': type, 'system': system, 'flags': flags};
+  }) => {'_id': id ?? _id(), 'name': name, 'type': type, 'system': system, 'flags': flags, '_stats': _stats};
+
+  /// Foundry refuses imported documents (and their embedded items) without
+  /// a core version. These are the oldest versions whose data model the
+  /// export follows; Foundry migrates them forward on import.
+  static const _stats = {'coreVersion': '13.351', 'systemId': 'dnd5e', 'systemVersion': '5.1.0'};
 
   Map<String, dynamic> _sourceField(String source) => {'book': source};
 
@@ -417,6 +422,7 @@ class FoundryExporter {
       },
       'items': items,
       'effects': <Object>[],
+      '_stats': _stats,
       'flags': {
         'dnd-sheet': {
           'exportedAt': DateTime.now().toIso8601String(),

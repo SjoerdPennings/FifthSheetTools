@@ -45,3 +45,6 @@ Foundry, create a Character actor, right-click it in the Actors sidebar and
 choose **Import Data**. Items carry Plutonium flags (`page`, `source`, `hash`)
 so Plutonium can match them to your 5e.tools data; only SRD descriptions are
 written into the file.
+
+To check an export against a local Foundry install (core document schema and
+the dnd5e data models): `node tool/foundry_validate.mjs <file>`.

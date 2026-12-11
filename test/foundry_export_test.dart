@@ -66,5 +66,8 @@ void main() {
     expect((item('Fire Bolt')['system']['description']['value'] as String), contains('<p>'));
     expect(json, isNot(contains('SECRET BOOK TEXT')));
     expect(items.every((i) => (i['_id'] as String).length == 16), isTrue);
+    // Foundry rejects imports whose documents lack a core version.
+    expect(actor['_stats']['coreVersion'], isNotEmpty);
+    expect(items.every((i) => i['_stats']?['coreVersion'] != null), isTrue);
   });
 }
