@@ -802,8 +802,48 @@ class Compendium {
     return null;
   }
 
-  /// A class that only re-themes another one.
-  bool isReskin(ClassDef c) => c.reskinOf.isNotEmpty;
+  /// A variant of another class, such as World of Warcraft's Mage (built on
+  /// the Wizard): marked as a reskin in the data, or having exactly the same
+  /// features as a class from another book.
+  bool isVariant(ClassDef c) => c.reskinOf.isNotEmpty || _variants.contains(c.id);
+
+  late final Set<String> _variants = () {
+    final groups = <String, List<ClassDef>>{};
+    for (final c in _classes.values) {
+      if (c.subclassOnly || c.features.isEmpty) continue;
+      final key = c.features.map((f) => '${f.name}@${f.levels.join(',')}').join('|');
+      (groups[key] ??= []).add(c);
+    }
+    final out = <String>{};
+    int rank(ClassDef c) => c.reskinOf.isNotEmpty
+        ? 3
+        : _core2024.contains(c.source)
+        ? 0
+        : (c.source == 'SRD5.2' || _core2014.contains(c.source))
+        ? 1
+        : 2;
+    for (final g in groups.values) {
+      if (g.length < 2) continue;
+      g.sort((a, b) => rank(a) != rank(b) ? rank(a).compareTo(rank(b)) : a.source.compareTo(b.source));
+      out.addAll(g.skip(1).map((c) => c.id));
+    }
+    // Variants that add a few features of their own (e.g. WoW's Death
+    // Knight on the Paladin) still share most features with a core class.
+    final core = _classes.values.where((c) => rank(c) <= 1 && c.features.isNotEmpty).toList();
+    for (final c in _classes.values) {
+      if (rank(c) != 2 || c.features.isEmpty || out.contains(c.id)) continue;
+      final mine = {for (final f in c.features) f.name.toLowerCase()};
+      for (final base in core) {
+        final theirs = {for (final f in base.features) f.name.toLowerCase()};
+        final shared = mine.intersection(theirs).length;
+        if (shared / (mine.length < theirs.length ? mine.length : theirs.length) >= 0.65) {
+          out.add(c.id);
+          break;
+        }
+      }
+    }
+    return out;
+  }();
 
   /// A sidekick class (also recognised by name in imports made before the
   /// flag was recorded).
@@ -813,7 +853,7 @@ class Compendium {
   /// hidden by default.
   List<(String, bool Function(ClassDef))> get classFilters => [
     ('Hide versions replaced by 2024 rules', (c) => !isSuperseded(c)),
-    ('Hide reskins', (c) => !isReskin(c)),
+    ('Hide variants', (c) => !isVariant(c)),
     ('Hide sidekicks', (c) => !isSidekick(c)),
   ];
 

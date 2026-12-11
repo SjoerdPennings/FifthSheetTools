@@ -61,7 +61,7 @@ class _WizardScreenState extends State<WizardScreen> {
 
   String _classSubtitle(ClassDef e) => [
     'd${e.hitDie} · ${e.primaryAbility}',
-    if (e.reskinOf.isNotEmpty) 'reskin of ${e.reskinOf.split('|').first}',
+    if (e.reskinOf.isNotEmpty) 'variant of ${e.reskinOf.split('|').first}',
     if (data.isSidekick(e)) 'sidekick',
   ].join(' · ');
 
