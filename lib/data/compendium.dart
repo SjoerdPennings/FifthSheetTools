@@ -5,8 +5,7 @@
 /// format (see tool/build_srd.py and fivetools_import.dart).
 library;
 
-List<String> _strings(Object? v) =>
-    (v as List?)?.map((e) => e.toString()).toList() ?? const [];
+List<String> _strings(Object? v) => (v as List?)?.map((e) => e.toString()).toList() ?? const [];
 
 String _str(Object? v) => v?.toString() ?? '';
 
@@ -63,8 +62,7 @@ class SkillChoices {
   final int count;
   final List<String> from;
   const SkillChoices(this.count, this.from);
-  factory SkillChoices.fromJson(Map<String, dynamic>? j) =>
-      SkillChoices(_int(j?['count']), _strings(j?['from']));
+  factory SkillChoices.fromJson(Map<String, dynamic>? j) => SkillChoices(_int(j?['count']), _strings(j?['from']));
   Map<String, dynamic> toJson() => {'count': count, 'from': from};
 }
 
@@ -75,18 +73,18 @@ class SubclassDef extends Entry {
   SubclassDef({required this.id, required this.name, required this.source, required this.features});
 
   factory SubclassDef.fromJson(Map<String, dynamic> j) => SubclassDef(
-        id: _str(j['id']),
-        name: _str(j['name']),
-        source: _str(j['source']),
-        features: ((j['features'] as List?) ?? []).map((e) => Feature.fromJson(e)).toList(),
-      );
+    id: _str(j['id']),
+    name: _str(j['name']),
+    source: _str(j['source']),
+    features: ((j['features'] as List?) ?? []).map((e) => Feature.fromJson(e)).toList(),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'source': source,
-        'features': features.map((f) => f.toJson()).toList(),
-      };
+    'id': id,
+    'name': name,
+    'source': source,
+    'features': features.map((f) => f.toJson()).toList(),
+  };
 }
 
 class ClassDef extends Entry {
@@ -134,48 +132,48 @@ class ClassDef extends Entry {
   });
 
   factory ClassDef.fromJson(Map<String, dynamic> j) => ClassDef(
-        id: _str(j['id']),
-        name: _str(j['name']),
-        source: _str(j['source']),
-        hitDie: _int(j['hitDie'], 8),
-        primaryAbility: _str(j['primaryAbility']),
-        saves: _strings(j['saves']),
-        skillChoices: SkillChoices.fromJson(j['skillChoices']),
-        weapons: _str(j['weapons']),
-        armor: _str(j['armor']),
-        tools: _str(j['tools']),
-        startingEquipment: _str(j['startingEquipment']),
-        casterType: j['casterType']?.toString() ?? 'none',
-        spellAbility: j['spellAbility']?.toString(),
-        subclassLevel: _int(j['subclassLevel'], 3),
-        features: ((j['features'] as List?) ?? []).map((e) => Feature.fromJson(e)).toList(),
-        table: ((j['table'] as Map?) ?? {}).map((k, v) => MapEntry(
-            k.toString(), (v as Map).map((a, b) => MapEntry(a.toString(), b.toString())))),
-        subclasses:
-            ((j['subclasses'] as List?) ?? []).map((e) => SubclassDef.fromJson(e)).toList(),
-        subclassOnly: j['subclassOnly'] == true,
-      );
+    id: _str(j['id']),
+    name: _str(j['name']),
+    source: _str(j['source']),
+    hitDie: _int(j['hitDie'], 8),
+    primaryAbility: _str(j['primaryAbility']),
+    saves: _strings(j['saves']),
+    skillChoices: SkillChoices.fromJson(j['skillChoices']),
+    weapons: _str(j['weapons']),
+    armor: _str(j['armor']),
+    tools: _str(j['tools']),
+    startingEquipment: _str(j['startingEquipment']),
+    casterType: j['casterType']?.toString() ?? 'none',
+    spellAbility: j['spellAbility']?.toString(),
+    subclassLevel: _int(j['subclassLevel'], 3),
+    features: ((j['features'] as List?) ?? []).map((e) => Feature.fromJson(e)).toList(),
+    table: ((j['table'] as Map?) ?? {}).map(
+      (k, v) => MapEntry(k.toString(), (v as Map).map((a, b) => MapEntry(a.toString(), b.toString()))),
+    ),
+    subclasses: ((j['subclasses'] as List?) ?? []).map((e) => SubclassDef.fromJson(e)).toList(),
+    subclassOnly: j['subclassOnly'] == true,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'source': source,
-        'hitDie': hitDie,
-        'primaryAbility': primaryAbility,
-        'saves': saves,
-        'skillChoices': skillChoices.toJson(),
-        'weapons': weapons,
-        'armor': armor,
-        'tools': tools,
-        'startingEquipment': startingEquipment,
-        'casterType': casterType,
-        'spellAbility': spellAbility,
-        'subclassLevel': subclassLevel,
-        'features': features.map((f) => f.toJson()).toList(),
-        'table': table,
-        'subclasses': subclasses.map((s) => s.toJson()).toList(),
-        if (subclassOnly) 'subclassOnly': true,
-      };
+    'id': id,
+    'name': name,
+    'source': source,
+    'hitDie': hitDie,
+    'primaryAbility': primaryAbility,
+    'saves': saves,
+    'skillChoices': skillChoices.toJson(),
+    'weapons': weapons,
+    'armor': armor,
+    'tools': tools,
+    'startingEquipment': startingEquipment,
+    'casterType': casterType,
+    'spellAbility': spellAbility,
+    'subclassLevel': subclassLevel,
+    'features': features.map((f) => f.toJson()).toList(),
+    'table': table,
+    'subclasses': subclasses.map((s) => s.toJson()).toList(),
+    if (subclassOnly) 'subclassOnly': true,
+  };
 
   /// Value of a class table column at a level, using the closest lower level.
   String? tableValue(String column, int level) {
@@ -221,26 +219,26 @@ class SpeciesDef extends Entry {
   });
 
   factory SpeciesDef.fromJson(Map<String, dynamic> j) => SpeciesDef(
-        id: _str(j['id']),
-        name: _str(j['name']),
-        source: _str(j['source']),
-        size: _str(j['size']),
-        speed: _int(j['speed'], 30),
-        darkvision: _int(j['darkvision']),
-        text: _str(j['text']),
-        traits: ((j['traits'] as List?) ?? []).map((e) => Trait.fromJson(e)).toList(),
-      );
+    id: _str(j['id']),
+    name: _str(j['name']),
+    source: _str(j['source']),
+    size: _str(j['size']),
+    speed: _int(j['speed'], 30),
+    darkvision: _int(j['darkvision']),
+    text: _str(j['text']),
+    traits: ((j['traits'] as List?) ?? []).map((e) => Trait.fromJson(e)).toList(),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'source': source,
-        'size': size,
-        'speed': speed,
-        'darkvision': darkvision,
-        'text': text,
-        'traits': traits.map((t) => t.toJson()).toList(),
-      };
+    'id': id,
+    'name': name,
+    'source': source,
+    'size': size,
+    'speed': speed,
+    'darkvision': darkvision,
+    'text': text,
+    'traits': traits.map((t) => t.toJson()).toList(),
+  };
 }
 
 class BackgroundDef extends Entry {
@@ -264,28 +262,28 @@ class BackgroundDef extends Entry {
   });
 
   factory BackgroundDef.fromJson(Map<String, dynamic> j) => BackgroundDef(
-        id: _str(j['id']),
-        name: _str(j['name']),
-        source: _str(j['source']),
-        abilities: _strings(j['abilities']),
-        skills: _strings(j['skills']),
-        tools: _str(j['tools']),
-        feat: _str(j['feat']),
-        equipment: _str(j['equipment']),
-        text: _str(j['text']),
-      );
+    id: _str(j['id']),
+    name: _str(j['name']),
+    source: _str(j['source']),
+    abilities: _strings(j['abilities']),
+    skills: _strings(j['skills']),
+    tools: _str(j['tools']),
+    feat: _str(j['feat']),
+    equipment: _str(j['equipment']),
+    text: _str(j['text']),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'source': source,
-        'abilities': abilities,
-        'skills': skills,
-        'tools': tools,
-        'feat': feat,
-        'equipment': equipment,
-        'text': text,
-      };
+    'id': id,
+    'name': name,
+    'source': source,
+    'abilities': abilities,
+    'skills': skills,
+    'tools': tools,
+    'feat': feat,
+    'equipment': equipment,
+    'text': text,
+  };
 }
 
 class FeatDef extends Entry {
@@ -302,22 +300,22 @@ class FeatDef extends Entry {
   });
 
   factory FeatDef.fromJson(Map<String, dynamic> j) => FeatDef(
-        id: _str(j['id']),
-        name: _str(j['name']),
-        source: _str(j['source']),
-        category: _str(j['category']),
-        prerequisite: _str(j['prerequisite']),
-        text: _str(j['text']),
-      );
+    id: _str(j['id']),
+    name: _str(j['name']),
+    source: _str(j['source']),
+    category: _str(j['category']),
+    prerequisite: _str(j['prerequisite']),
+    text: _str(j['text']),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'source': source,
-        'category': category,
-        'prerequisite': prerequisite,
-        'text': text,
-      };
+    'id': id,
+    'name': name,
+    'source': source,
+    'category': category,
+    'prerequisite': prerequisite,
+    'text': text,
+  };
 }
 
 class SpellDef extends Entry {
@@ -345,38 +343,38 @@ class SpellDef extends Entry {
   });
 
   factory SpellDef.fromJson(Map<String, dynamic> j) => SpellDef(
-        id: _str(j['id']),
-        name: _str(j['name']),
-        source: _str(j['source']),
-        level: _int(j['level']),
-        school: _str(j['school']),
-        castingTime: _str(j['castingTime']),
-        range: _str(j['range']),
-        components: _str(j['components']),
-        duration: _str(j['duration']),
-        concentration: j['concentration'] == true,
-        ritual: j['ritual'] == true,
-        classes: _strings(j['classes']),
-        text: _str(j['text']),
-        higherLevel: _str(j['higherLevel']),
-      );
+    id: _str(j['id']),
+    name: _str(j['name']),
+    source: _str(j['source']),
+    level: _int(j['level']),
+    school: _str(j['school']),
+    castingTime: _str(j['castingTime']),
+    range: _str(j['range']),
+    components: _str(j['components']),
+    duration: _str(j['duration']),
+    concentration: j['concentration'] == true,
+    ritual: j['ritual'] == true,
+    classes: _strings(j['classes']),
+    text: _str(j['text']),
+    higherLevel: _str(j['higherLevel']),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'source': source,
-        'level': level,
-        'school': school,
-        'castingTime': castingTime,
-        'range': range,
-        'components': components,
-        'duration': duration,
-        'concentration': concentration,
-        'ritual': ritual,
-        'classes': classes,
-        'text': text,
-        'higherLevel': higherLevel,
-      };
+    'id': id,
+    'name': name,
+    'source': source,
+    'level': level,
+    'school': school,
+    'castingTime': castingTime,
+    'range': range,
+    'components': components,
+    'duration': duration,
+    'concentration': concentration,
+    'ritual': ritual,
+    'classes': classes,
+    'text': text,
+    'higherLevel': higherLevel,
+  };
 }
 
 class WeaponInfo {
@@ -396,24 +394,24 @@ class WeaponInfo {
   bool get finesse => properties.any((p) => p.toLowerCase().startsWith('finesse'));
 
   factory WeaponInfo.fromJson(Map<String, dynamic> j) => WeaponInfo(
-        damage: _str(j['damage']),
-        damageType: _str(j['damageType']),
-        properties: _strings(j['properties']),
-        mastery: _str(j['mastery']),
-        martial: j['martial'] == true,
-        ranged: j['ranged'] == true,
-        range: _str(j['range']),
-      );
+    damage: _str(j['damage']),
+    damageType: _str(j['damageType']),
+    properties: _strings(j['properties']),
+    mastery: _str(j['mastery']),
+    martial: j['martial'] == true,
+    ranged: j['ranged'] == true,
+    range: _str(j['range']),
+  );
 
   Map<String, dynamic> toJson() => {
-        'damage': damage,
-        'damageType': damageType,
-        'properties': properties,
-        'mastery': mastery,
-        'martial': martial,
-        'ranged': ranged,
-        'range': range,
-      };
+    'damage': damage,
+    'damageType': damageType,
+    'properties': properties,
+    'mastery': mastery,
+    'martial': martial,
+    'ranged': ranged,
+    'range': range,
+  };
 }
 
 class ArmorInfo {
@@ -434,22 +432,22 @@ class ArmorInfo {
   });
 
   factory ArmorInfo.fromJson(Map<String, dynamic> j) => ArmorInfo(
-        type: _str(j['type']).toLowerCase(),
-        ac: _int(j['ac']),
-        addDex: j['addDex'] == true,
-        dexCap: j['dexCap'] == null ? null : _int(j['dexCap']),
-        stealthDisadvantage: j['stealthDisadvantage'] == true,
-        strength: j['strength'] == null ? null : _int(j['strength']),
-      );
+    type: _str(j['type']).toLowerCase(),
+    ac: _int(j['ac']),
+    addDex: j['addDex'] == true,
+    dexCap: j['dexCap'] == null ? null : _int(j['dexCap']),
+    stealthDisadvantage: j['stealthDisadvantage'] == true,
+    strength: j['strength'] == null ? null : _int(j['strength']),
+  );
 
   Map<String, dynamic> toJson() => {
-        'type': type,
-        'ac': ac,
-        'addDex': addDex,
-        'dexCap': dexCap,
-        'stealthDisadvantage': stealthDisadvantage,
-        'strength': strength,
-      };
+    'type': type,
+    'ac': ac,
+    'addDex': addDex,
+    'dexCap': dexCap,
+    'stealthDisadvantage': stealthDisadvantage,
+    'strength': strength,
+  };
 }
 
 class ItemDef extends Entry {
@@ -472,28 +470,28 @@ class ItemDef extends Entry {
   });
 
   factory ItemDef.fromJson(Map<String, dynamic> j) => ItemDef(
-        id: _str(j['id']),
-        name: _str(j['name']),
-        source: _str(j['source']),
-        category: _str(j['category']),
-        cost: (j['cost'] as num?)?.toDouble(),
-        weight: (j['weight'] as num?)?.toDouble(),
-        text: _str(j['text']),
-        weapon: j['weapon'] is Map ? WeaponInfo.fromJson(Map<String, dynamic>.from(j['weapon'])) : null,
-        armor: j['armor'] is Map ? ArmorInfo.fromJson(Map<String, dynamic>.from(j['armor'])) : null,
-      );
+    id: _str(j['id']),
+    name: _str(j['name']),
+    source: _str(j['source']),
+    category: _str(j['category']),
+    cost: (j['cost'] as num?)?.toDouble(),
+    weight: (j['weight'] as num?)?.toDouble(),
+    text: _str(j['text']),
+    weapon: j['weapon'] is Map ? WeaponInfo.fromJson(Map<String, dynamic>.from(j['weapon'])) : null,
+    armor: j['armor'] is Map ? ArmorInfo.fromJson(Map<String, dynamic>.from(j['armor'])) : null,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'source': source,
-        'category': category,
-        'cost': cost,
-        'weight': weight,
-        'text': text,
-        if (weapon != null) 'weapon': weapon!.toJson(),
-        if (armor != null) 'armor': armor!.toJson(),
-      };
+    'id': id,
+    'name': name,
+    'source': source,
+    'category': category,
+    'cost': cost,
+    'weight': weight,
+    'text': text,
+    if (weapon != null) 'weapon': weapon!.toJson(),
+    if (armor != null) 'armor': armor!.toJson(),
+  };
 }
 
 /// Information about one data source (one bundled or imported file).
@@ -503,13 +501,7 @@ class SourceInfo {
   final String license;
   final String attribution;
   final bool builtIn;
-  SourceInfo({
-    required this.id,
-    required this.name,
-    this.license = '',
-    this.attribution = '',
-    this.builtIn = false,
-  });
+  SourceInfo({required this.id, required this.name, this.license = '', this.attribution = '', this.builtIn = false});
 }
 
 /// One loaded data file in the app's compendium format.
@@ -528,6 +520,9 @@ class SourcePack {
   /// Full names of the book sources in this pack, e.g. "XPHB" -> "Player's Handbook (2024)".
   final Map<String, String> bookNames;
 
+  /// Sources the data itself marks as partnered (third-party) content.
+  final Set<String> partnered;
+
   SourcePack({
     required this.info,
     this.classes = const [],
@@ -538,6 +533,7 @@ class SourcePack {
     this.items = const [],
     this.path,
     this.bookNames = const {},
+    this.partnered = const {},
   });
 
   int get entryCount =>
@@ -545,9 +541,8 @@ class SourcePack {
 
   /// The distinct book sources ("XPHB", "SRD5.2"...) found in this pack.
   Set<String> get bookSources => {
-        for (final e in <Entry>[...classes, ...species, ...backgrounds, ...feats, ...spells, ...items])
-          e.source,
-      };
+    for (final e in <Entry>[...classes, ...species, ...backgrounds, ...feats, ...spells, ...items]) e.source,
+  };
 
   static List<T> _list<T>(Object? v, T Function(Map<String, dynamic>) f) =>
       ((v as List?) ?? []).map((e) => f(Map<String, dynamic>.from(e as Map))).toList();
@@ -570,6 +565,7 @@ class SourcePack {
       items: _list(j['items'], ItemDef.fromJson),
       path: path,
       bookNames: ((j['bookNames'] as Map?) ?? {}).map((k, v) => MapEntry(k.toString(), v.toString())),
+      partnered: {...((j['partnered'] as List?) ?? []).map((e) => e.toString())},
     );
   }
 
@@ -584,11 +580,15 @@ class SourcePack {
       if (k(c)) {
         classes.add(ClassDef.fromJson(c.toJson()..['subclasses'] = subs.map((s) => s.toJson()).toList()));
       } else if (subs.isNotEmpty) {
-        classes.add(ClassDef.fromJson(c.toJson()
-          ..['features'] = []
-          ..['table'] = {}
-          ..['subclasses'] = subs.map((s) => s.toJson()).toList()
-          ..['subclassOnly'] = true));
+        classes.add(
+          ClassDef.fromJson(
+            c.toJson()
+              ..['features'] = []
+              ..['table'] = {}
+              ..['subclasses'] = subs.map((s) => s.toJson()).toList()
+              ..['subclassOnly'] = true,
+          ),
+        );
       }
     }
     return SourcePack(
@@ -600,6 +600,7 @@ class SourcePack {
       spells: spells.where((s) => s.level < 0 || k(s)).toList(),
       items: items.where(k).toList(),
       bookNames: {for (final s in keep) s: bookNames[s] ?? s},
+      partnered: partnered.intersection(keep),
     );
   }
 
@@ -623,22 +624,18 @@ class SourcePack {
   }
 
   Map<String, dynamic> toJson() => {
-        'format': '5e-sheet-compendium',
-        'version': 1,
-        'source': {
-          'id': info.id,
-          'name': info.name,
-          'license': info.license,
-          'attribution': info.attribution,
-        },
-        'classes': classes.map((e) => e.toJson()).toList(),
-        'species': species.map((e) => e.toJson()).toList(),
-        'backgrounds': backgrounds.map((e) => e.toJson()).toList(),
-        'feats': feats.map((e) => e.toJson()).toList(),
-        'spells': spells.map((e) => e.toJson()).toList(),
-        'items': items.map((e) => e.toJson()).toList(),
-        if (bookNames.isNotEmpty) 'bookNames': bookNames,
-      };
+    'format': '5e-sheet-compendium',
+    'version': 1,
+    'source': {'id': info.id, 'name': info.name, 'license': info.license, 'attribution': info.attribution},
+    'classes': classes.map((e) => e.toJson()).toList(),
+    'species': species.map((e) => e.toJson()).toList(),
+    'backgrounds': backgrounds.map((e) => e.toJson()).toList(),
+    'feats': feats.map((e) => e.toJson()).toList(),
+    'spells': spells.map((e) => e.toJson()).toList(),
+    'items': items.map((e) => e.toJson()).toList(),
+    if (bookNames.isNotEmpty) 'bookNames': bookNames,
+    if (partnered.isNotEmpty) 'partnered': partnered.toList(),
+  };
 }
 
 /// All loaded sources merged together, with lookups by id.
@@ -660,7 +657,8 @@ class Compendium {
           final merged = {for (final s in existing.subclasses) s.id: s, for (final s in e.subclasses) s.id: s};
           final base = e.subclassOnly && !existing.subclassOnly ? existing : e;
           _classes[e.id] = ClassDef.fromJson(
-              base.toJson()..['subclasses'] = merged.values.map((s) => s.toJson()).toList());
+            base.toJson()..['subclasses'] = merged.values.map((s) => s.toJson()).toList(),
+          );
         } else {
           _classes[e.id] = e;
         }
@@ -697,7 +695,8 @@ class Compendium {
   final Map<String, Set<String>> _spellClassLists = {};
 
   static List<T> _sorted<T extends Entry>(Iterable<T> v) =>
-      v.toList()..sort((a, b) => a.name.compareTo(b.name) != 0 ? a.name.compareTo(b.name) : a.source.compareTo(b.source));
+      v.toList()
+        ..sort((a, b) => a.name.compareTo(b.name) != 0 ? a.name.compareTo(b.name) : a.source.compareTo(b.source));
 
   List<ClassDef> get classes => _sorted(_classes.values.where((c) => !c.subclassOnly));
   List<SpeciesDef> get species => _sorted(_species.values);

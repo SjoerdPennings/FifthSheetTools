@@ -34,8 +34,7 @@ const skills = {
   'survival': 'wis',
 };
 
-String titleCase(String s) =>
-    s.split(' ').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
+String titleCase(String s) => s.split(' ').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
 
 int abilityMod(int score) => (score / 2).floor() - 5;
 
@@ -104,10 +103,10 @@ List<int> spellSlots(int casterLvl) {
   final count = warlockLevel == 1
       ? 1
       : warlockLevel <= 10
-          ? 2
-          : warlockLevel <= 16
-              ? 3
-              : 4;
+      ? 2
+      : warlockLevel <= 16
+      ? 3
+      : 4;
   final level = warlockLevel >= 9 ? 5 : (warlockLevel + 1) ~/ 2;
   return (count, level);
 }

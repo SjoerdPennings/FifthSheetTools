@@ -19,30 +19,31 @@ class ResponsiveColumns extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      final cols = (box.maxWidth / 400).floor().clamp(1, groups.length);
-      if (cols == 1) {
-        return ListView(
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cols = (box.maxWidth / 400).floor().clamp(1, groups.length);
+        if (cols == 1) {
+          return ListView(padding: const EdgeInsets.all(8), children: [?header, for (final g in groups) ...g]);
+        }
+        // Spread the groups over the available columns, keeping their order.
+        final columns = List.generate(cols, (_) => <Widget>[]);
+        for (var i = 0; i < groups.length; i++) {
+          columns[(i * cols) ~/ groups.length].addAll(groups[i]);
+        }
+        return SingleChildScrollView(
           padding: const EdgeInsets.all(8),
-          children: [?header, for (final g in groups) ...g],
-        );
-      }
-      // Spread the groups over the available columns, keeping their order.
-      final columns = List.generate(cols, (_) => <Widget>[]);
-      for (var i = 0; i < groups.length; i++) {
-        columns[(i * cols) ~/ groups.length].addAll(groups[i]);
-      }
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(8),
-        child: Column(children: [
-          ?header,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [for (final c in columns) Expanded(child: Column(children: c))],
+          child: Column(
+            children: [
+              ?header,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final c in columns) Expanded(child: Column(children: c))],
+              ),
+            ],
           ),
-        ]),
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -71,11 +72,15 @@ class _SheetScreenState extends State<SheetScreen> {
       c.slotsUsed[9] = 0;
     }
     state.save(c);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(long
-          ? 'Long rest: Hit Points, spell slots and half your Hit Dice restored.'
-          : 'Short rest: Pact Magic slots restored. Spend Hit Dice on the Sheet tab.'),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          long
+              ? 'Long rest: Hit Points, spell slots and half your Hit Dice restored.'
+              : 'Short rest: Pact Magic slots restored. Spend Hit Dice on the Sheet tab.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -83,7 +88,10 @@ class _SheetScreenState extends State<SheetScreen> {
     final state = AppScope.of(context);
     final c = state.character(widget.characterId);
     if (c == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Text('This character no longer exists.')));
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: Text('This character no longer exists.')),
+      );
     }
     final s = CharacterStats(c, state.data);
     void edit(VoidCallback change) {
@@ -96,11 +104,14 @@ class _SheetScreenState extends State<SheetScreen> {
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: AppBar(
-          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(c.name.isEmpty ? 'Unnamed' : c.name),
-            if (c.summary.isNotEmpty)
-              Text(c.summary, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis),
-          ]),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(c.name.isEmpty ? 'Unnamed' : c.name),
+              if (c.summary.isNotEmpty)
+                Text(c.summary, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis),
+            ],
+          ),
           actions: [
             PopupMenuButton<String>(
               onSelected: (v) {
@@ -120,16 +131,22 @@ class _SheetScreenState extends State<SheetScreen> {
               ],
             ),
           ],
-          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [for (final t in _tabs) Tab(text: t)]),
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: [for (final t in _tabs) Tab(text: t)],
+          ),
         ),
-        body: TabBarView(children: [
-          OverviewTab(c: c, s: s, edit: edit),
-          BuildTab(c: c, s: s, edit: edit),
-          FeaturesTab(c: c, s: s),
-          InventoryTab(c: c, s: s, edit: edit),
-          SpellsTab(c: c, s: s, edit: edit),
-          NotesTab(c: c, edit: edit),
-        ]),
+        body: TabBarView(
+          children: [
+            OverviewTab(c: c, s: s, edit: edit),
+            BuildTab(c: c, s: s, edit: edit),
+            FeaturesTab(c: c, s: s),
+            InventoryTab(c: c, s: s, edit: edit),
+            SpellsTab(c: c, s: s, edit: edit),
+            NotesTab(c: c, edit: edit),
+          ],
+        ),
       ),
     );
   }
@@ -156,10 +173,14 @@ class _StatBox extends StatelessWidget {
           width: 104,
           constraints: const BoxConstraints(minHeight: 84),
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(value, style: Theme.of(context).textTheme.headlineSmall),
-            Text(label, style: Theme.of(context).textTheme.labelSmall, textAlign: TextAlign.center),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(value, style: Theme.of(context).textTheme.headlineSmall),
+              Text(label, style: Theme.of(context).textTheme.labelSmall, textAlign: TextAlign.center),
+            ],
+          ),
         ),
       ),
     );
@@ -176,32 +197,49 @@ class OverviewTab extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return Section(
       title: 'Abilities & saves',
-      child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-        for (final a in abilities)
-          Container(
-            width: 112,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            decoration: BoxDecoration(
-              border: Border.all(color: Theme.of(context).dividerColor),
-              borderRadius: BorderRadius.circular(12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.center,
+        children: [
+          for (final a in abilities)
+            Container(
+              width: 112,
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              decoration: BoxDecoration(
+                border: Border.all(color: Theme.of(context).dividerColor),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  Text(abilityNames[a]!.toUpperCase(), style: t.labelSmall),
+                  Text(signed(c.mod(a)), style: t.headlineMedium),
+                  Text('${c.score(a)}', style: t.bodyMedium),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        s.saveProficiencies.contains(a) ? Icons.circle : Icons.circle_outlined,
+                        size: 12,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'Save ${signed(s.save(a))}',
+                          style: t.bodySmall,
+                          overflow: TextOverflow.fade,
+                          softWrap: false,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            child: Column(children: [
-              Text(abilityNames[a]!.toUpperCase(), style: t.labelSmall),
-              Text(signed(c.mod(a)), style: t.headlineMedium),
-              Text('${c.score(a)}', style: t.bodyMedium),
-              const SizedBox(height: 4),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(
-                  s.saveProficiencies.contains(a) ? Icons.circle : Icons.circle_outlined,
-                  size: 12,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 4),
-                Flexible(child: Text('Save ${signed(s.save(a))}', style: t.bodySmall, overflow: TextOverflow.fade, softWrap: false)),
-              ]),
-            ]),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 
@@ -209,43 +247,52 @@ class OverviewTab extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return Section(
       title: 'Skills',
-      child: Column(children: [
-        for (final sk in skills.keys)
-          InkWell(
-            onTap: () => edit(() {
-              // none -> proficient -> expertise -> none
-              if (c.expertise.contains(sk)) {
-                c.expertise.remove(sk);
-                c.skillProficiencies.remove(sk);
-              } else if (c.skillProficiencies.contains(sk)) {
-                c.expertise.add(sk);
-              } else {
-                c.skillProficiencies.add(sk);
-              }
-            }),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(children: [
-                Icon(
-                  c.expertise.contains(sk)
-                      ? Icons.stars
-                      : c.skillProficiencies.contains(sk)
+      child: Column(
+        children: [
+          for (final sk in skills.keys)
+            InkWell(
+              onTap: () => edit(() {
+                // none -> proficient -> expertise -> none
+                if (c.expertise.contains(sk)) {
+                  c.expertise.remove(sk);
+                  c.skillProficiencies.remove(sk);
+                } else if (c.skillProficiencies.contains(sk)) {
+                  c.expertise.add(sk);
+                } else {
+                  c.skillProficiencies.add(sk);
+                }
+              }),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Icon(
+                      c.expertise.contains(sk)
+                          ? Icons.stars
+                          : c.skillProficiencies.contains(sk)
                           ? Icons.circle
                           : Icons.circle_outlined,
-                  size: 16,
-                  color: primary,
+                      size: 16,
+                      color: primary,
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 36,
+                      child: Text(signed(s.skill(sk)), style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                    Expanded(child: Text(titleCase(sk))),
+                    Text(skills[sk]!.toUpperCase(), style: Theme.of(context).textTheme.labelSmall),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                SizedBox(width: 36, child: Text(signed(s.skill(sk)), style: const TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(child: Text(titleCase(sk))),
-                Text(skills[sk]!.toUpperCase(), style: Theme.of(context).textTheme.labelSmall),
-              ]),
+              ),
             ),
+          const SizedBox(height: 6),
+          Text(
+            'Tap a skill to cycle: not proficient, proficient, expertise.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-        const SizedBox(height: 6),
-        Text('Tap a skill to cycle: not proficient, proficient, expertise.',
-            style: Theme.of(context).textTheme.bodySmall),
-      ]),
+        ],
+      ),
     );
   }
 
@@ -260,66 +307,88 @@ class OverviewTab extends StatelessWidget {
     final dice = s.hitDice.entries.map((e) => '${e.value}d${e.key}').join(' + ');
     return Section(
       title: 'Hit points',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Text('${c.currentHp}', style: t.displaySmall),
-          Text(' / $max', style: t.titleLarge),
-          if (c.tempHp > 0) Text('  +${c.tempHp} temp', style: t.titleMedium),
-        ]),
-        const SizedBox(height: 8),
-        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-          FilledButton.tonalIcon(
-            icon: const Icon(Icons.heart_broken_outlined),
-            label: const Text('Damage'),
-            onPressed: () => change('Damage taken', (n) {
-              final fromTemp = n < c.tempHp ? n : c.tempHp;
-              c.tempHp -= fromTemp;
-              c.currentHp = (c.currentHp - (n - fromTemp)).clamp(0, max);
-            }),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text('${c.currentHp}', style: t.displaySmall),
+              Text(' / $max', style: t.titleLarge),
+              if (c.tempHp > 0) Text('  +${c.tempHp} temp', style: t.titleMedium),
+            ],
           ),
-          FilledButton.tonalIcon(
-            icon: const Icon(Icons.favorite_outline),
-            label: const Text('Heal'),
-            onPressed: () => change('Hit points regained', (n) {
-              c.currentHp = (c.currentHp + n).clamp(0, max);
-              c.deathSuccesses = 0;
-              c.deathFailures = 0;
-            }),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.heart_broken_outlined),
+                label: const Text('Damage'),
+                onPressed: () => change('Damage taken', (n) {
+                  final fromTemp = n < c.tempHp ? n : c.tempHp;
+                  c.tempHp -= fromTemp;
+                  c.currentHp = (c.currentHp - (n - fromTemp)).clamp(0, max);
+                }),
+              ),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.favorite_outline),
+                label: const Text('Heal'),
+                onPressed: () => change('Hit points regained', (n) {
+                  c.currentHp = (c.currentHp + n).clamp(0, max);
+                  c.deathSuccesses = 0;
+                  c.deathFailures = 0;
+                }),
+              ),
+              OutlinedButton(
+                onPressed: () => change('Temporary hit points', (n) => c.tempHp = n > c.tempHp ? n : c.tempHp),
+                child: const Text('Temp HP'),
+              ),
+            ],
           ),
-          OutlinedButton(
-            onPressed: () => change('Temporary hit points', (n) => c.tempHp = n > c.tempHp ? n : c.tempHp),
-            child: const Text('Temp HP'),
-          ),
-        ]),
-        const Divider(height: 24),
-        Row(children: [
-          Expanded(child: Text('Hit Dice ${dice.isEmpty ? '–' : dice}\nUsed')),
-          NumberStepper(value: c.hitDiceUsed, min: 0, max: c.totalLevel, onChanged: (v) => edit(() => c.hitDiceUsed = v)),
-        ]),
-        if (c.currentHp == 0 && max > 0) ...[
           const Divider(height: 24),
-          _deathSaves(context),
+          Row(
+            children: [
+              Expanded(child: Text('Hit Dice ${dice.isEmpty ? '–' : dice}\nUsed')),
+              NumberStepper(
+                value: c.hitDiceUsed,
+                min: 0,
+                max: c.totalLevel,
+                onChanged: (v) => edit(() => c.hitDiceUsed = v),
+              ),
+            ],
+          ),
+          if (c.currentHp == 0 && max > 0) ...[const Divider(height: 24), _deathSaves(context)],
         ],
-      ]),
+      ),
     );
   }
 
   Widget _deathSaves(BuildContext context) {
-    Widget row(String label, int value, void Function(int) set, Color color) => Row(children: [
-          SizedBox(width: 90, child: Text(label)),
-          for (var i = 0; i < 3; i++)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(i < value ? Icons.circle : Icons.circle_outlined, color: color),
-              onPressed: () => edit(() => set(i < value ? i : i + 1)),
-            ),
-        ]);
+    Widget row(String label, int value, void Function(int) set, Color color) => Row(
+      children: [
+        SizedBox(width: 90, child: Text(label)),
+        for (var i = 0; i < 3; i++)
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: Icon(i < value ? Icons.circle : Icons.circle_outlined, color: color),
+            onPressed: () => edit(() => set(i < value ? i : i + 1)),
+          ),
+      ],
+    );
     final scheme = Theme.of(context).colorScheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Death saving throws', style: Theme.of(context).textTheme.titleSmall),
-      row('Successes', c.deathSuccesses, (v) => c.deathSuccesses = v, scheme.primary),
-      row('Failures', c.deathFailures, (v) => c.deathFailures = v, scheme.error),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Death saving throws', style: Theme.of(context).textTheme.titleSmall),
+        row('Successes', c.deathSuccesses, (v) => c.deathSuccesses = v, scheme.primary),
+        row('Failures', c.deathFailures, (v) => c.deathFailures = v, scheme.error),
+      ],
+    );
   }
 
   Widget _attacks(BuildContext context) {
@@ -328,17 +397,22 @@ class OverviewTab extends StatelessWidget {
       title: 'Weapons',
       child: list.isEmpty
           ? const Text('Add weapons on the Inventory tab to see attacks here.')
-          : Column(children: [
-              for (final a in list)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(a.name),
-                  subtitle: a.notes.isEmpty ? null : Text(a.notes),
-                  trailing: Text('${a.toHit}   ${a.damage}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          : Column(
+              children: [
+                for (final a in list)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(a.name),
+                    subtitle: a.notes.isEmpty ? null : Text(a.notes),
+                    trailing: Text('${a.toHit}   ${a.damage}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                Text(
+                  'Attack bonus assumes you are proficient with the weapon.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-              Text('Attack bonus assumes you are proficient with the weapon.', style: Theme.of(context).textTheme.bodySmall),
-            ]),
+              ],
+            ),
     );
   }
 
@@ -347,42 +421,56 @@ class OverviewTab extends StatelessWidget {
     if (list.isEmpty) return const SizedBox.shrink();
     return Section(
       title: 'Class resources',
-      child: Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final (label, value) in list) Chip(label: Text('$label: $value')),
-      ]),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [for (final (label, value) in list) Chip(label: Text('$label: $value'))],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final missing = s.missing;
-    final header = Column(children: [
-      if (missing.isNotEmpty)
-        Card(
-          color: Theme.of(context).colorScheme.errorContainer,
-          child: ListTile(
-            leading: const Icon(Icons.warning_amber),
-            title: const Text('Some options are not in your game data'),
-            subtitle: Text(
-              '${missing.map((r) => '${r.name} (${r.source})').join(', ')}. '
-              'Import the book from 5e.tools on the Game data screen to see their rules.',
+    final header = Column(
+      children: [
+        if (missing.isNotEmpty)
+          Card(
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: ListTile(
+              leading: const Icon(Icons.warning_amber),
+              title: const Text('Some options are not in your game data'),
+              subtitle: Text(
+                '${missing.map((r) => '${r.name} (${r.source})').join(', ')}. '
+                'Import the book from 5e.tools on the Game data screen to see their rules.',
+              ),
             ),
           ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            _StatBox('Armor Class', '${s.armorClass}'),
+            _StatBox('Initiative', signed(s.initiative)),
+            _StatBox('Speed', '${s.speed} ft'),
+            _StatBox('Proficiency', signed(c.proficiency)),
+            _StatBox('Passive\nPerception', '${s.passivePerception}'),
+            _StatBox(
+              'Heroic\nInspiration',
+              c.heroicInspiration ? '★' : '–',
+              highlight: c.heroicInspiration,
+              onTap: () => edit(() => c.heroicInspiration = !c.heroicInspiration),
+            ),
+          ],
         ),
-      Wrap(alignment: WrapAlignment.center, children: [
-        _StatBox('Armor Class', '${s.armorClass}'),
-        _StatBox('Initiative', signed(s.initiative)),
-        _StatBox('Speed', '${s.speed} ft'),
-        _StatBox('Proficiency', signed(c.proficiency)),
-        _StatBox('Passive\nPerception', '${s.passivePerception}'),
-        _StatBox('Heroic\nInspiration', c.heroicInspiration ? '★' : '–',
-            highlight: c.heroicInspiration, onTap: () => edit(() => c.heroicInspiration = !c.heroicInspiration)),
-      ]),
-    ]);
-    return ResponsiveColumns(header: header, groups: [
-      [_abilities(context), _hp(context)],
-      [_attacks(context), _counters(context)],
-      [_skills(context)],
-    ]);
+      ],
+    );
+    return ResponsiveColumns(
+      header: header,
+      groups: [
+        [_abilities(context), _hp(context)],
+        [_attacks(context), _counters(context)],
+        [_skills(context)],
+      ],
+    );
   }
 }

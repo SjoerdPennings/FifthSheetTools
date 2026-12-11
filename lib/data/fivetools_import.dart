@@ -37,15 +37,7 @@ const _schools = {
   'P': 'Psionic',
 };
 
-const _sizes = {
-  'T': 'Tiny',
-  'S': 'Small',
-  'M': 'Medium',
-  'L': 'Large',
-  'H': 'Huge',
-  'G': 'Gargantuan',
-  'V': 'Varies',
-};
+const _sizes = {'T': 'Tiny', 'S': 'Small', 'M': 'Medium', 'L': 'Large', 'H': 'Huge', 'G': 'Gargantuan', 'V': 'Varies'};
 
 const _damageTypes = {
   'A': 'Acid',
@@ -99,8 +91,7 @@ String _uidName(Object? v) {
   return _str(v).split('|').first;
 }
 
-String _titleCase(String s) =>
-    s.split(' ').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
+String _titleCase(String s) => s.split(' ').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
 
 class FiveToolsImporter {
   final List<String> warnings = [];
@@ -118,11 +109,24 @@ class FiveToolsImporter {
   final _items = <Map<String, dynamic>>[];
   final _spellClasses = <String, Set<String>>{};
 
+  /// Names and partnered flags from `_meta.sources` in homebrew-format files.
+  final metaNames = <String, String>{};
+  final metaPartnered = <String>{};
+
   /// Adds one parsed JSON file. Returns how many recognised entries it had.
   int addFile(String fileName, Object? json) {
     if (json is! Map) {
       warnings.add('$fileName: not a 5e.tools data file');
       return 0;
+    }
+    final meta = json['_meta'];
+    if (meta is Map && meta['sources'] is List) {
+      for (final s in (meta['sources'] as List).whereType<Map>()) {
+        final src = _str(s['json']);
+        if (src.isEmpty) continue;
+        if (_str(s['full']).isNotEmpty) metaNames[src] = _str(s['full']);
+        if (s['partnered'] == true) metaPartnered.add(src);
+      }
     }
     var count = 0;
     List<Map<String, dynamic>> list(String key) {
@@ -164,8 +168,11 @@ class FiveToolsImporter {
   }
 
   /// Resolves a simple `_copy` by merging the original's fields under this entry's.
-  Map<String, dynamic> _resolveCopy(Map<String, dynamic> e, List<Map<String, dynamic>> pool,
-      {bool Function(Map<String, dynamic> a, Map<String, dynamic> copy)? match}) {
+  Map<String, dynamic> _resolveCopy(
+    Map<String, dynamic> e,
+    List<Map<String, dynamic>> pool, {
+    bool Function(Map<String, dynamic> a, Map<String, dynamic> copy)? match,
+  }) {
     final copy = e['_copy'];
     if (copy is! Map) return e;
     final c = Map<String, dynamic>.from(copy);
@@ -174,7 +181,7 @@ class FiveToolsImporter {
       final same = match != null
           ? match(o, c)
           : _str(o['name']).toLowerCase() == _str(c['name']).toLowerCase() &&
-              _str(o['source']).toLowerCase() == _str(c['source']).toLowerCase();
+                _str(o['source']).toLowerCase() == _str(c['source']).toLowerCase();
       if (same) {
         final base = _resolveCopy(o, pool, match: match);
         final merged = {...base, ...e}..remove('_copy');
@@ -204,22 +211,20 @@ class FiveToolsImporter {
     _spellClasses.forEach((spellId, classNames) {
       if (!spellIds.contains(spellId)) {
         final parts = spellId.split('|');
-        stubs.add(SpellDef(
-          id: spellId,
-          name: parts.first,
-          source: parts.length > 1 ? parts[1].toUpperCase() : '',
-          level: -1, // marks a class-list-only stub
-          classes: classNames.toList()..sort(),
-        ));
+        stubs.add(
+          SpellDef(
+            id: spellId,
+            name: parts.first,
+            source: parts.length > 1 ? parts[1].toUpperCase() : '',
+            level: -1, // marks a class-list-only stub
+            classes: classNames.toList()..sort(),
+          ),
+        );
       }
     });
 
     return SourcePack(
-      info: SourceInfo(
-        id: id,
-        name: name,
-        license: 'Imported by the user for personal use',
-      ),
+      info: SourceInfo(id: id, name: name, license: 'Imported by the user for personal use'),
       classes: classes,
       species: species,
       backgrounds: backgrounds,
@@ -234,12 +239,17 @@ class FiveToolsImporter {
   List<ClassDef> _buildClasses() {
     final out = <ClassDef>[];
     final resolvedSubs = _subclasses
-        .map((s) => _resolveCopy(s, _subclasses,
+        .map(
+          (s) => _resolveCopy(
+            s,
+            _subclasses,
             match: (o, c) =>
                 _str(o['name']) == _str(c['name']) &&
                 _str(o['source']) == _str(c['source']) &&
                 _str(o['className']) == _str(c['className']) &&
-                _str(o['classSource']) == _str(c['classSource'])))
+                _str(o['classSource']) == _str(c['classSource']),
+          ),
+        )
         .toList();
 
     for (final raw in _classes) {
@@ -273,31 +283,33 @@ class FiveToolsImporter {
         subclasses.add(_buildSubclass(s, name, source));
       }
 
-      out.add(ClassDef(
-        id: _id(name, source),
-        name: name,
-        source: source,
-        hitDie: hd,
-        primaryAbility: _primaryAbility(c['primaryAbility']),
-        saves: ((c['proficiency'] as List?) ?? const []).map((e) => e.toString()).toList(),
-        skillChoices: _skillChoices(prof['skills']),
-        weapons: _profList(prof['weapons']),
-        armor: _profList(prof['armor']),
-        tools: _profList(prof['tools']),
-        startingEquipment: _startingEquipment(c['startingEquipment']),
-        casterType: switch (_str(c['casterProgression'])) {
-          'full' => 'full',
-          '1/2' || 'artificer' => 'half',
-          '1/3' => 'third',
-          'pact' => 'pact',
-          _ => 'none',
-        },
-        spellAbility: c['spellcastingAbility']?.toString(),
-        subclassLevel: subclassLevel,
-        features: features,
-        table: _classTable(c['classTableGroups']),
-        subclasses: subclasses,
-      ));
+      out.add(
+        ClassDef(
+          id: _id(name, source),
+          name: name,
+          source: source,
+          hitDie: hd,
+          primaryAbility: _primaryAbility(c['primaryAbility']),
+          saves: ((c['proficiency'] as List?) ?? const []).map((e) => e.toString()).toList(),
+          skillChoices: _skillChoices(prof['skills']),
+          weapons: _profList(prof['weapons']),
+          armor: _profList(prof['armor']),
+          tools: _profList(prof['tools']),
+          startingEquipment: _startingEquipment(c['startingEquipment']),
+          casterType: switch (_str(c['casterProgression'])) {
+            'full' => 'full',
+            '1/2' || 'artificer' => 'half',
+            '1/3' => 'third',
+            'pact' => 'pact',
+            _ => 'none',
+          },
+          spellAbility: c['spellcastingAbility']?.toString(),
+          subclassLevel: subclassLevel,
+          features: features,
+          table: _classTable(c['classTableGroups']),
+          subclasses: subclasses,
+        ),
+      );
     }
     return out;
   }
@@ -345,19 +357,23 @@ class FiveToolsImporter {
     final shortName = _str(s['shortName'] ?? s['name']);
     final source = _str(s['source']);
     var feats = _subclassFeatures
-        .where((f) =>
-            _str(f['className']) == className &&
-            _str(f['classSource']) == classSource &&
-            _str(f['subclassShortName']) == shortName &&
-            _str(f['subclassSource']) == source)
+        .where(
+          (f) =>
+              _str(f['className']) == className &&
+              _str(f['classSource']) == classSource &&
+              _str(f['subclassShortName']) == shortName &&
+              _str(f['subclassSource']) == source,
+        )
         .toList();
     if (feats.isEmpty && s['_copy'] == null) {
       // Older subclasses listed against the PHB class.
       feats = _subclassFeatures
-          .where((f) =>
-              _str(f['className']) == className &&
-              _str(f['subclassShortName']) == shortName &&
-              _str(f['subclassSource']) == source)
+          .where(
+            (f) =>
+                _str(f['className']) == className &&
+                _str(f['subclassShortName']) == shortName &&
+                _str(f['subclassSource']) == source,
+          )
           .toList();
     }
     final features = <Feature>[];
@@ -384,8 +400,10 @@ class FiveToolsImporter {
     for (final s in v) {
       if (s is Map && s['choose'] is Map) {
         final c = s['choose'] as Map;
-        return SkillChoices((c['count'] as num?)?.toInt() ?? 1,
-            ((c['from'] as List?) ?? const []).map((e) => e.toString()).toList());
+        return SkillChoices(
+          (c['count'] as num?)?.toInt() ?? 1,
+          ((c['from'] as List?) ?? const []).map((e) => e.toString()).toList(),
+        );
       }
       if (s is Map && s['any'] != null) {
         return SkillChoices((s['any'] as num).toInt(), _allSkills);
@@ -508,8 +526,8 @@ class FiveToolsImporter {
     final speed = speedRaw is num
         ? speedRaw.toInt()
         : speedRaw is Map
-            ? (speedRaw['walk'] as num?)?.toInt() ?? 30
-            : 30;
+        ? (speedRaw['walk'] as num?)?.toInt() ?? 30
+        : 30;
     final traits = <Trait>[];
     for (final e in (r['entries'] as List?) ?? const []) {
       if (e is Map && e['name'] != null) {
@@ -560,9 +578,13 @@ class FiveToolsImporter {
           if (v == true) {
             tools.add(_titleCase(k.toString()));
           } else if (k == 'choose' && v is Map) {
-            tools.add('Choose one: ${((v['from'] as List?) ?? const []).map((e) => _titleCase(e.toString())).join(', ')}');
+            tools.add(
+              'Choose one: ${((v['from'] as List?) ?? const []).map((e) => _titleCase(e.toString())).join(', ')}',
+            );
           } else if (k == 'anyGamingSet' || k == 'anyArtisansTool' || k == 'anyMusicalInstrument') {
-            tools.add('Choose one ${_titleCase(k.substring(3).replaceAllMapped(RegExp(r'([A-Z])'), (m) => ' ${m[1]}').trim())}');
+            tools.add(
+              'Choose one ${_titleCase(k.substring(3).replaceAllMapped(RegExp(r'([A-Z])'), (m) => ' ${m[1]}').trim())}',
+            );
           }
         });
       }
@@ -578,7 +600,9 @@ class FiveToolsImporter {
     }
     final equipment = b['startingEquipment'] is List ? _equipmentChoices(b['startingEquipment'] as List) : '';
     // Description text, without the benefit list that repeats the fields above.
-    final text = entriesToMarkdown(((b['entries'] as List?) ?? const []).where((e) => !(e is Map && e['type'] == 'list')).toList());
+    final text = entriesToMarkdown(
+      ((b['entries'] as List?) ?? const []).where((e) => !(e is Map && e['type'] == 'list')).toList(),
+    );
     return BackgroundDef(
       id: _id(name, source),
       name: name,
@@ -680,9 +704,15 @@ class FiveToolsImporter {
           }
         case 'permanent':
           final ends = (d['ends'] as List?)?.map((e) => e.toString()).toList() ?? [];
-          durations.add(ends.isEmpty
-              ? 'Permanent'
-              : 'Until ${ends.map((e) => e == 'dispel' ? 'dispelled' : e == 'trigger' ? 'triggered' : e).join(' or ')}');
+          durations.add(
+            ends.isEmpty
+                ? 'Permanent'
+                : 'Until ${ends.map((e) => e == 'dispel'
+                      ? 'dispelled'
+                      : e == 'trigger'
+                      ? 'triggered'
+                      : e).join(' or ')}',
+          );
         case 'special':
           durations.add('Special');
       }
@@ -714,18 +744,21 @@ class FiveToolsImporter {
 
   String _castingTime(Object? v) {
     if (v is! List || v.isEmpty) return '';
-    return v.whereType<Map>().map((t) {
-      final n = (t['number'] as num?)?.toInt() ?? 1;
-      final unit = _str(t['unit']);
-      final base = switch (unit) {
-        'action' => n == 1 ? 'Action' : '$n actions',
-        'bonus' => 'Bonus Action',
-        'reaction' => 'Reaction',
-        _ => '$n $unit${n == 1 ? '' : 's'}',
-      };
-      final cond = _str(t['condition']);
-      return cond.isEmpty ? base : '$base, ${stripTags(cond)}';
-    }).join(' or ');
+    return v
+        .whereType<Map>()
+        .map((t) {
+          final n = (t['number'] as num?)?.toInt() ?? 1;
+          final unit = _str(t['unit']);
+          final base = switch (unit) {
+            'action' => n == 1 ? 'Action' : '$n actions',
+            'bonus' => 'Bonus Action',
+            'reaction' => 'Reaction',
+            _ => '$n $unit${n == 1 ? '' : 's'}',
+          };
+          final cond = _str(t['condition']);
+          return cond.isEmpty ? base : '$base, ${stripTags(cond)}';
+        })
+        .join(' or ');
   }
 
   String _range(Object? v) {
@@ -735,14 +768,14 @@ class FiveToolsImporter {
     final dType = _str(d['type']);
     final amount = d['amount'];
     String dist() => switch (dType) {
-          'self' => 'Self',
-          'touch' => 'Touch',
-          'sight' => 'Sight',
-          'unlimited' => 'Unlimited',
-          'feet' => '$amount feet',
-          'miles' => '$amount ${amount == 1 ? 'mile' : 'miles'}',
-          _ => '$amount $dType',
-        };
+      'self' => 'Self',
+      'touch' => 'Touch',
+      'sight' => 'Sight',
+      'unlimited' => 'Unlimited',
+      'feet' => '$amount feet',
+      'miles' => '$amount ${amount == 1 ? 'mile' : 'miles'}',
+      _ => '$amount $dType',
+    };
     switch (type) {
       case 'point':
         return dist();
@@ -783,7 +816,12 @@ class FiveToolsImporter {
     }
     if (type == 'LA' || type == 'MA' || type == 'HA' || type == 'S') {
       armor = ArmorInfo(
-        type: switch (type) { 'LA' => 'light', 'MA' => 'medium', 'HA' => 'heavy', _ => 'shield' },
+        type: switch (type) {
+          'LA' => 'light',
+          'MA' => 'medium',
+          'HA' => 'heavy',
+          _ => 'shield',
+        },
         ac: (i['ac'] as num?)?.toInt() ?? (type == 'S' ? 2 : 10),
         addDex: type == 'LA' || type == 'MA',
         dexCap: type == 'MA' ? 2 : null,
@@ -799,8 +837,8 @@ class FiveToolsImporter {
       category: armor != null
           ? (armor.type == 'shield' ? 'Shield' : 'Armor')
           : weapon != null
-              ? 'Weapon'
-              : (_str(i['rarity']).isNotEmpty && i['rarity'] != 'none' ? 'Magic Item' : 'Gear'),
+          ? 'Weapon'
+          : (_str(i['rarity']).isNotEmpty && i['rarity'] != 'none' ? 'Magic Item' : 'Gear'),
       cost: value is num ? value / 100 : null,
       weight: (i['weight'] as num?)?.toDouble(),
       text: entriesToMarkdown(i['entries']),

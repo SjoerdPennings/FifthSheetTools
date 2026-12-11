@@ -22,15 +22,12 @@ class _SheetAppState extends State<SheetApp> {
   @override
   void initState() {
     super.initState();
-    AppState.load().then(
-      (s) => setState(() => _state = s),
-      onError: (Object e) => setState(() => _error = e),
-    );
+    AppState.load().then((s) => setState(() => _state = s), onError: (Object e) => setState(() => _error = e));
   }
 
   ThemeData _theme(Brightness b) => ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E1B1B), brightness: b),
-      );
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E1B1B), brightness: b),
+  );
 
   @override
   Widget build(BuildContext context) {

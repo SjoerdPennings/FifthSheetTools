@@ -54,9 +54,9 @@ class Storage {
   }
 
   Future<void> saveCharacter(Character c) => _writeAtomic(
-        File(p.join(_characters.path, '${_safe(c.id)}.json')),
-        const JsonEncoder.withIndent('  ').convert(c.toJson()),
-      );
+    File(p.join(_characters.path, '${_safe(c.id)}.json')),
+    const JsonEncoder.withIndent('  ').convert(c.toJson()),
+  );
 
   Future<void> deleteCharacter(String id) async {
     final f = File(p.join(_characters.path, '${_safe(id)}.json'));

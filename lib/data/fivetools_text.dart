@@ -160,7 +160,9 @@ void _render(Object? e, StringBuffer out, int depth) {
     case 'abilityDc':
       out.write('**Spell save DC** = 8 + your Proficiency Bonus + your ${_abilityList(e['attributes'])} modifier\n\n');
     case 'abilityAttackMod':
-      out.write('**Spell attack modifier** = your Proficiency Bonus + your ${_abilityList(e['attributes'])} modifier\n\n');
+      out.write(
+        '**Spell attack modifier** = your Proficiency Bonus + your ${_abilityList(e['attributes'])} modifier\n\n',
+      );
     case 'refClassFeature':
     case 'refSubclassFeature':
     case 'refOptionalfeature':
@@ -174,7 +176,8 @@ void _render(Object? e, StringBuffer out, int depth) {
     default:
       // entries, section, inset, insetReadaloud, variant, options, etc.
       if (name != null && name.isNotEmpty) {
-        final inline = e['entries'] is List &&
+        final inline =
+            e['entries'] is List &&
             (e['entries'] as List).isNotEmpty &&
             (e['entries'] as List).first is String &&
             depth > 0;

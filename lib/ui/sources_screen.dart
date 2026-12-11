@@ -55,7 +55,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
       }
       final choice = await showDialog<(Set<String>, String)>(
         context: context,
-        builder: (_) => _ChooseBooks(pending: pending),
+        builder: (_) => ChooseBooksDialog(pending: pending),
       );
       if (choice == null) return;
       setState(() => _busy = true);
@@ -158,10 +158,14 @@ class _SourcesScreenState extends State<SourcesScreen> {
                         title: Row(
                           children: [
                             Flexible(child: Text(p.info.name)),
-                            if (p.bookSources.any(isPlaytest)) ...[
-                              const SizedBox(width: 8),
-                              const Chip(label: Text('Playtest'), visualDensity: VisualDensity.compact),
-                            ],
+                            for (final (kind, label) in const [
+                              (SourceKind.partnered, 'Partnered'),
+                              (SourceKind.playtest, 'Playtest'),
+                            ])
+                              if (p.bookSources.any((s) => sourceKind(s, p.partnered) == kind)) ...[
+                                const SizedBox(width: 8),
+                                Chip(label: Text(label), visualDensity: VisualDensity.compact),
+                              ],
                           ],
                         ),
                         subtitle: Text(
@@ -206,26 +210,29 @@ class _SourcesScreenState extends State<SourcesScreen> {
 }
 
 /// Lets the user pick which books from the import to keep, and name it.
-/// Unearthed Arcana playtest material is listed separately and is off by
-/// default; if chosen it is stored as its own pack.
-class _ChooseBooks extends StatefulWidget {
+/// Partnered (third-party) content and Unearthed Arcana playtest material
+/// each sit behind their own switch, off by default, and are stored as
+/// separate packs.
+class ChooseBooksDialog extends StatefulWidget {
   final PendingImport pending;
-  const _ChooseBooks({required this.pending});
+  const ChooseBooksDialog({super.key, required this.pending});
 
   @override
-  State<_ChooseBooks> createState() => _ChooseBooksState();
+  State<ChooseBooksDialog> createState() => ChooseBooksDialogState();
 }
 
-class _ChooseBooksState extends State<_ChooseBooks> {
+class ChooseBooksDialogState extends State<ChooseBooksDialog> {
   late final Map<String, int> _counts = widget.pending.pack.sourceCounts;
   late final Map<String, String> _names = widget.pending.pack.bookNames;
   String _name(String s) => sourceName(s, _names);
-  List<String> _sorted(Iterable<String> v) =>
-      v.toList()..sort((a, b) => _name(a).toLowerCase().compareTo(_name(b).toLowerCase()));
-  late final List<String> _books = _sorted(_counts.keys.where((s) => !isPlaytest(s)));
-  late final List<String> _playtest = _sorted(_counts.keys.where(isPlaytest));
-  late final Set<String> _keep = {..._books};
-  late final Set<String> _keepUa = {..._playtest};
+  List<String> _of(SourceKind k) =>
+      _counts.keys.where((s) => sourceKind(s, widget.pending.pack.partnered) == k).toList()
+        ..sort((a, b) => _name(a).toLowerCase().compareTo(_name(b).toLowerCase()));
+  late final List<String> _books = _of(SourceKind.official);
+  late final List<String> _partnered = _of(SourceKind.partnered);
+  late final List<String> _playtest = _of(SourceKind.playtest);
+  late final Set<String> _keep = {..._books, ..._partnered, ..._playtest};
+  bool _includePartnered = false;
   bool _includeUa = false;
   late final TextEditingController _nameCtrl = TextEditingController(text: _defaultName());
 
@@ -237,23 +244,43 @@ class _ChooseBooksState extends State<_ChooseBooks> {
     return '${list.take(3).join(', ')} and ${list.length - 3} more';
   }
 
-  Widget _tile(String b, Set<String> set) => CheckboxListTile(
+  Widget _tile(String b) => CheckboxListTile(
     dense: true,
-    value: set.contains(b),
+    value: _keep.contains(b),
     title: Text(_name(b)),
     subtitle: Text('$b · ${_counts[b]} entries'),
     onChanged: (v) => setState(() {
-      v == true ? set.add(b) : set.remove(b);
+      v == true ? _keep.add(b) : _keep.remove(b);
       _nameCtrl.text = _defaultName();
     }),
   );
 
-  Set<String> get _chosen => {..._keep, if (_includeUa) ..._keepUa};
+  List<Widget> _optional(List<String> books, bool on, ValueChanged<bool> set, String title, String note) => [
+    const Divider(),
+    SwitchListTile(
+      value: on,
+      onChanged: (v) => setState(() => set(v)),
+      title: Text('$title (${books.length})'),
+      subtitle: Text(note),
+    ),
+    if (on)
+      for (final b in books) _tile(b),
+  ];
+
+  Set<String> get _chosen => {
+    ..._books.where(_keep.contains),
+    if (_includePartnered) ..._partnered.where(_keep.contains),
+    if (_includeUa) ..._playtest.where(_keep.contains),
+  };
+
+  void _setAll(bool on) => setState(() {
+    on ? _keep.addAll(_books) : _keep.removeAll(_books);
+    _nameCtrl.text = _defaultName();
+  });
 
   @override
   Widget build(BuildContext context) {
     final warnings = widget.pending.warnings;
-    final t = Theme.of(context).textTheme;
     return AlertDialog(
       title: const Text('Choose books to import'),
       content: SizedBox(
@@ -262,62 +289,51 @@ class _ChooseBooksState extends State<_ChooseBooks> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Found ${_books.length} book(s) in ${widget.pending.fileCount} file(s). Keep only the ones you own.'),
+            Text('Found ${_counts.length} book(s) in ${widget.pending.fileCount} file(s). Keep only the ones you own.'),
             if (_books.isNotEmpty)
               Row(
                 children: [
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _keep.addAll(_books);
-                      _nameCtrl.text = _defaultName();
-                    }),
-                    child: const Text('All'),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _keep.clear();
-                      _nameCtrl.text = _defaultName();
-                    }),
-                    child: const Text('None'),
-                  ),
+                  TextButton(onPressed: () => _setAll(true), child: const Text('All')),
+                  TextButton(onPressed: () => _setAll(false), child: const Text('None')),
                 ],
               ),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  for (final b in _books) _tile(b, _keep),
-                  if (_playtest.isNotEmpty) ...[
-                    const Divider(),
-                    SwitchListTile(
-                      value: _includeUa,
-                      onChanged: (v) => setState(() => _includeUa = v),
-                      title: Text('Also import Unearthed Arcana (${_playtest.length})'),
-                      subtitle: const Text(
-                        'Playtest options and rules that are not final and may conflict with published books. '
-                        'They are stored as a separate "Unearthed Arcana (playtest)" entry you can remove on its own.',
-                      ),
+                  for (final b in _books) _tile(b),
+                  if (_partnered.isNotEmpty)
+                    ..._optional(
+                      _partnered,
+                      _includePartnered,
+                      (v) => _includePartnered = v,
+                      'Also import partnered content',
+                      'Third-party books published with Wizards of the Coast, such as Humblewood or Tal\'Dorei. '
+                          'Stored as a separate "Partnered content" entry you can remove on its own.',
                     ),
-                    if (_includeUa)
-                      for (final b in _playtest) _tile(b, _keepUa),
-                  ],
+                  if (_playtest.isNotEmpty)
+                    ..._optional(
+                      _playtest,
+                      _includeUa,
+                      (v) => _includeUa = v,
+                      'Also import Unearthed Arcana',
+                      'Playtest options and rules that are not final and may conflict with published books. '
+                          'Stored as a separate "Unearthed Arcana (playtest)" entry you can remove on its own.',
+                    ),
                 ],
               ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Name for the published books',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'Name for the official books', border: OutlineInputBorder()),
             ),
             if (warnings.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   '${warnings.length} note(s) while reading, e.g. ${warnings.first}',
-                  style: t.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),

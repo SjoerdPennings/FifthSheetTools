@@ -38,13 +38,17 @@ class HomeScreen extends StatelessWidget {
     try {
       final c = state.importCharacter(await file.readAsString());
       final missing = CharacterStats(c, state.data).missing;
-      messenger.showSnackBar(SnackBar(
-        content: Text(missing.isEmpty
-            ? 'Imported ${c.name}'
-            : 'Imported ${c.name}. ${missing.length} option(s) it uses are not in your game data: '
-                '${missing.map((r) => '${r.name} (${r.source})').join(', ')}'),
-        duration: Duration(seconds: missing.isEmpty ? 4 : 10),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            missing.isEmpty
+                ? 'Imported ${c.name}'
+                : 'Imported ${c.name}. ${missing.length} option(s) it uses are not in your game data: '
+                      '${missing.map((r) => '${r.name} (${r.source})').join(', ')}',
+          ),
+          duration: Duration(seconds: missing.isEmpty ? 4 : 10),
+        ),
+      );
       nav.push(MaterialPageRoute<void>(builder: (_) => SheetScreen(characterId: c.id)));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Could not import: $e')));
@@ -52,7 +56,11 @@ class HomeScreen extends StatelessWidget {
   }
 
   void _open(BuildContext context, Character c, {int tab = 0}) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SheetScreen(characterId: c.id, initialTab: tab)));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SheetScreen(characterId: c.id, initialTab: tab),
+      ),
+    );
   }
 
   void _about(BuildContext context) {
@@ -104,13 +112,19 @@ class HomeScreen extends StatelessWidget {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.shield_outlined, size: 64, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(height: 16),
-                  Text('No characters yet', style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  const Text('Create one, or import a character file someone shared with you.', textAlign: TextAlign.center),
-                ]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.shield_outlined, size: 64, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(height: 16),
+                    Text('No characters yet', style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Create one, or import a character file someone shared with you.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
             )
           : ListView.builder(
@@ -127,10 +141,12 @@ class HomeScreen extends StatelessWidget {
                       child: ListTile(
                         leading: CircleAvatar(child: Text(c.totalLevel == 0 ? '–' : '${c.totalLevel}')),
                         title: Text(c.name.isEmpty ? 'Unnamed' : c.name),
-                        subtitle: Text([
-                          if (c.summary.isNotEmpty) c.summary else 'Not built yet',
-                          if (missing.isNotEmpty) '${missing.length} missing from your game data',
-                        ].join('\n')),
+                        subtitle: Text(
+                          [
+                            if (c.summary.isNotEmpty) c.summary else 'Not built yet',
+                            if (missing.isNotEmpty) '${missing.length} missing from your game data',
+                          ].join('\n'),
+                        ),
                         isThreeLine: missing.isNotEmpty,
                         onTap: () => _open(context, c),
                         trailing: PopupMenuButton<String>(
@@ -141,7 +157,11 @@ class HomeScreen extends StatelessWidget {
                               case 'duplicate':
                                 state.duplicate(c);
                               case 'delete':
-                                if (await confirm(context, 'Delete ${c.name}?', 'This cannot be undone. Export it first if you want a copy.')) {
+                                if (await confirm(
+                                  context,
+                                  'Delete ${c.name}?',
+                                  'This cannot be undone. Export it first if you want a copy.',
+                                )) {
                                   await state.deleteCharacter(c);
                                 }
                             }

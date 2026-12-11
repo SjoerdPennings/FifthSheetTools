@@ -126,13 +126,7 @@ class AppState extends ChangeNotifier {
     if (r == 'class/$name') return name.startsWith('class-');
     if (r == 'spells/$name') return name.startsWith('spells-') || name == 'sources.json';
     if (r != name) return false;
-    return const {
-      'races.json',
-      'backgrounds.json',
-      'feats.json',
-      'items.json',
-      'items-base.json',
-    }.contains(name);
+    return const {'races.json', 'backgrounds.json', 'feats.json', 'items.json', 'items-base.json'}.contains(name);
   }
 
   /// Finds the relevant JSON files inside a 5e.tools checkout or data folder.
@@ -162,9 +156,13 @@ class AppState extends ChangeNotifier {
         }
       }
       final built = importer.build(id: 'tmp', name: 'tmp');
-      final fromFiles = _readBookNames(paths);
+      final fromFiles = {...importer.metaNames, ..._readBookNames(paths)};
       final names = {for (final s in built.sourceCounts.keys) s: sourceName(s, fromFiles)};
-      final pack = SourcePack.fromJson(built.toJson()..['bookNames'] = names);
+      final pack = SourcePack.fromJson(
+        built.toJson()
+          ..['bookNames'] = names
+          ..['partnered'] = importer.metaPartnered.toList(),
+      );
       return PendingImport(pack, importer.warnings, paths.length);
     });
   }
@@ -197,29 +195,38 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
-  /// Stores the chosen books from a pending import on this device. Published
-  /// books and Unearthed Arcana playtest material are kept as separate packs
-  /// so either can be removed on its own.
+  /// Stores the chosen books from a pending import on this device. Official
+  /// books, partnered (third-party) content and Unearthed Arcana playtest
+  /// material are kept as separate packs so each can be removed on its own.
   Future<List<SourcePack>> commitImport(PendingImport pending, Set<String> books, String name) async {
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    final published = books.where((b) => !isPlaytest(b)).toSet();
-    final playtest = books.where(isPlaytest).toSet();
+    Set<String> of(SourceKind k) => books.where((b) => sourceKind(b, pending.pack.partnered) == k).toSet();
+    final groups = [
+      (of(SourceKind.official), 'import-$stamp', name, 'Imported from your own 5e.tools data.'),
+      (
+        of(SourceKind.partnered),
+        'import-$stamp-partnered',
+        'Partnered content',
+        'Third-party content imported from your own 5e.tools data.',
+      ),
+      (
+        of(SourceKind.playtest),
+        'import-$stamp-ua',
+        'Unearthed Arcana (playtest)',
+        'Playtest material imported from your own 5e.tools data.',
+      ),
+    ];
     final saved = <SourcePack>[];
-    if (published.isNotEmpty) {
-      saved.add(await storage.savePack(pending.pack.onlySources(published,
-          info: SourceInfo(
-            id: 'import-$stamp',
-            name: name,
-            license: 'Imported from your own 5e.tools data. Stored on this device only.',
-          ))));
-    }
-    if (playtest.isNotEmpty) {
-      saved.add(await storage.savePack(pending.pack.onlySources(playtest,
-          info: SourceInfo(
-            id: 'import-$stamp-ua',
-            name: 'Unearthed Arcana (playtest)',
-            license: 'Playtest material imported from your own 5e.tools data. Stored on this device only.',
-          ))));
+    for (final (set, id, packName, license) in groups) {
+      if (set.isEmpty) continue;
+      saved.add(
+        await storage.savePack(
+          pending.pack.onlySources(
+            set,
+            info: SourceInfo(id: id, name: packName, license: '$license Stored on this device only.'),
+          ),
+        ),
+      );
     }
     imported.addAll(saved);
     _rebuild();
@@ -239,6 +246,5 @@ class AppState extends ChangeNotifier {
 class AppScope extends InheritedNotifier<AppState> {
   const AppScope({super.key, required AppState state, required super.child}) : super(notifier: state);
 
-  static AppState of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+  static AppState of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
 }
