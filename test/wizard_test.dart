@@ -21,8 +21,11 @@ void main() {
     );
     expect(opts.map((o) => o.letter), ['A', 'B']);
     final a = opts.first;
-    expect(a.items.map((i) => '${i.quantity} ${i.name} ${i.ref != null}'),
-        ['1 Greataxe true', '4 Handaxe true', "1 Explorer's Pack true"]);
+    expect(a.items.map((i) => '${i.quantity} ${i.name} ${i.ref != null}'), [
+      '1 Greataxe true',
+      '4 Handaxe true',
+      "1 Explorer's Pack true",
+    ]);
     expect(a.coins, {'gp': 15});
     expect(opts.last.coins, {'gp': 75});
     final book = parseEquipment('(A) Book (prayers), 8 GP; or (B) 50 GP', data).first.items.first;
@@ -54,10 +57,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final state = AppState(Storage(Directory.systemTemp.createTempSync('wiz')), srd, [], []);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => AppScope(state: state, child: child!),
-      home: const WizardScreen(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => AppScope(state: state, child: child!),
+        home: const WizardScreen(),
+      ),
+    );
     Future<void> choose(String name) async {
       await tester.enterText(find.byType(TextField).first, name);
       await tester.pumpAndSettle();
@@ -107,10 +112,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final state = AppState(Storage(Directory.systemTemp.createTempSync('wiz')), srd, [], []);
-      await tester.pumpWidget(MaterialApp(
-        builder: (context, child) => AppScope(state: state, child: child!),
-        home: const WizardScreen(),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => AppScope(state: state, child: child!),
+          home: const WizardScreen(),
+        ),
+      );
       Future<void> tapText(String t) async {
         await tester.ensureVisible(find.text(t).first);
         await tester.pumpAndSettle();

@@ -22,7 +22,9 @@ void main() {
       ..background = data.backgrounds.first.ref
       ..classes.add(ClassLevel(ref: data.classes.firstWhere((e) => e.name == 'Wizard').ref, level: 3))
       ..spells.add(KnownSpell(ref: data.spells.firstWhere((e) => e.level == 1).ref, level: 1))
-      ..inventory.add(InventoryItem(name: 'Dagger', ref: data.items.firstWhere((e) => e.name == 'Dagger').ref, equipped: true));
+      ..inventory.add(
+        InventoryItem(name: 'Dagger', ref: data.items.firstWhere((e) => e.name == 'Dagger').ref, equipped: true),
+      );
     c.currentHp = CharacterStats(c, data).maxHp;
     return state;
   }
@@ -33,10 +35,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final state = makeState();
-      await tester.pumpWidget(MaterialApp(
-        builder: (context, child) => AppScope(state: state, child: child!),
-        home: const HomeScreen(),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => AppScope(state: state, child: child!),
+          home: const HomeScreen(),
+        ),
+      );
       expect(find.text('Elara'), findsOneWidget);
       await tester.tap(find.text('Elara'));
       await tester.pumpAndSettle();

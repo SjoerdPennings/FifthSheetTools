@@ -20,16 +20,16 @@ final _sample = {
           {
             'choose': {
               'from': ['acrobatics', 'athletics'],
-              'count': 2
-            }
-          }
-        ]
+              'count': 2,
+            },
+          },
+        ],
       },
       'classFeatures': [
         'Second Wind|Fighter|XPHB|1',
         {'classFeature': 'Fighter Subclass|Fighter|XPHB|3', 'gainSubclassFeature': true},
       ],
-    }
+    },
   ],
   'classFeature': [
     {
@@ -42,7 +42,13 @@ final _sample = {
     },
   ],
   'subclass': [
-    {'name': 'Psi Warrior', 'shortName': 'Psi Warrior', 'source': 'XPHB', 'className': 'Fighter', 'classSource': 'XPHB'},
+    {
+      'name': 'Psi Warrior',
+      'shortName': 'Psi Warrior',
+      'source': 'XPHB',
+      'className': 'Fighter',
+      'classSource': 'XPHB',
+    },
     {'name': 'Echo Knight', 'shortName': 'Echo Knight', 'source': 'EGW', 'className': 'Fighter', 'classSource': 'XPHB'},
   ],
   'subclassFeature': [
@@ -64,18 +70,18 @@ final _sample = {
       'level': 3,
       'school': 'V',
       'time': [
-        {'number': 1, 'unit': 'action'}
+        {'number': 1, 'unit': 'action'},
       ],
       'range': {
         'type': 'point',
-        'distance': {'type': 'feet', 'amount': 150}
+        'distance': {'type': 'feet', 'amount': 150},
       },
       'components': {'v': true, 's': true, 'm': 'a ball of bat guano and sulfur'},
       'duration': [
-        {'type': 'instant'}
+        {'type': 'instant'},
       ],
       'entries': ['A bright streak flashes... {@damage 8d6} Fire damage.'],
-    }
+    },
   ],
 };
 
@@ -165,7 +171,11 @@ void main() {
           ],
         },
         'feat': [
-          {'name': 'Lucky Star', 'source': 'MyBrew', 'entries': ['Shine.']},
+          {
+            'name': 'Lucky Star',
+            'source': 'MyBrew',
+            'entries': ['Shine.'],
+          },
         ],
       });
     importer.build(id: 'x', name: 'x');
@@ -177,10 +187,27 @@ void main() {
     final importer = FiveToolsImporter()
       ..addFile('feats.json', {
         'feat': [
-          {'name': 'Alert', 'source': 'PHB', 'reprintedAs': ['Alert|XPHB'], 'entries': ['Old.']},
-          {'name': 'Alert', 'source': 'XPHB', 'entries': ['New.']},
-          {'name': 'Grappler', 'source': 'XPHB', 'entries': ['New.']},
-          {'name': 'Elven Accuracy', 'source': 'XGE', 'entries': ['Still fine.']},
+          {
+            'name': 'Alert',
+            'source': 'PHB',
+            'reprintedAs': ['Alert|XPHB'],
+            'entries': ['Old.'],
+          },
+          {
+            'name': 'Alert',
+            'source': 'XPHB',
+            'entries': ['New.'],
+          },
+          {
+            'name': 'Grappler',
+            'source': 'XPHB',
+            'entries': ['New.'],
+          },
+          {
+            'name': 'Elven Accuracy',
+            'source': 'XGE',
+            'entries': ['Still fine.'],
+          },
         ],
       });
     final pack = importer.build(id: 'x', name: 'x');
@@ -193,5 +220,30 @@ void main() {
     expect(hidden('elven accuracy|xge'), isFalse);
     expect(hidden('grappler|srd5.2'), isTrue); // XPHB has the full version
     expect(data.featByName('Alert')!.source, 'XPHB');
+  });
+
+  test('reskins and sidekicks are flagged and hidden from class choices', () {
+    final importer = FiveToolsImporter()
+      ..addFile('classes.json', {
+        'class': [
+          {
+            'name': 'Wizard',
+            'source': 'XPHB',
+            'hd': {'faces': 6},
+          },
+          {
+            'name': 'Mage',
+            'source': 'WoW',
+            'reskinOf': ['Wizard|XPHB'],
+            '_copy': {'name': 'Wizard', 'source': 'XPHB'},
+          },
+          {'name': 'Expert Sidekick', 'source': 'TCE', 'isSidekick': true},
+        ],
+      });
+    final pack = SourcePack.fromJson(importer.build(id: 'x', name: 'x').toJson());
+    final data = Compendium([pack]);
+    final visible = data.classes.where((c) => data.classFilters.every((f) => f.$2(c))).map((c) => c.name);
+    expect(visible, ['Wizard']);
+    expect(data.classById('mage|wow')!.hitDie, 6);
   });
 }
