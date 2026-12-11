@@ -223,7 +223,17 @@ class FiveToolsImporter {
       }
     });
 
+    // Entries that 5e.tools marks as reprinted in a newer book (usually a
+    // 2014 entry replaced by its 2024 version).
+    final superseded = <String>{
+      for (final list in [_classes, _subclasses, _races, _backgrounds, _feats, _spells, _items])
+        for (final e in list)
+          if (e['reprintedAs'] is List && (e['reprintedAs'] as List).isNotEmpty && e['name'] != null)
+            _id(_str(e['name']), _str(e['source'])),
+    };
+
     return SourcePack(
+      superseded: superseded,
       info: SourceInfo(id: id, name: name, license: 'Imported by the user for personal use'),
       classes: classes,
       species: species,

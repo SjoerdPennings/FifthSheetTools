@@ -27,6 +27,11 @@ void main() {
     // ignore: avoid_print
     print(saved.map((p) => '${p.info.name}: ${p.bookSources.length} books').join(' | '));
     expect(saved.length, 3);
+    final all = Compendium([SourcePack(info: SourceInfo(id: 's', name: 's')), ...saved]);
+    final fighters = all.classes.where((c) => c.name == 'Fighter' && !all.isSuperseded(c)).map((c) => c.source).toList();
+    // ignore: avoid_print
+    print('Visible Fighters: $fighters; hidden spells: ${all.spells.where(all.isSuperseded).length} of ${all.spells.length}');
+    expect(fighters, ['XPHB']);
     final counts = pack.sourceCounts;
     // ignore: avoid_print
     print('${files.length} files, ${pack.entryCount} entries, ${importer.warnings.length} warnings');
