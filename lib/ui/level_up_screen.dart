@@ -7,6 +7,7 @@ import '../data/compendium.dart';
 import '../models/character.dart';
 import '../models/rules.dart';
 import 'describe.dart';
+import 'spell_chooser.dart';
 import 'widgets.dart';
 
 /// A class feature at the new level that grants a feat.
@@ -65,8 +66,7 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
 
   SubclassDef? _subclass;
   final Map<String, _Grant> _grants = {};
-  final Set<String> _newCantrips = {};
-  final Set<String> _newSpells = {};
+  final SpellPicks _spells = SpellPicks();
 
   Compendium get data => AppScope.of(context).data;
   Character get c => AppScope.of(context).character(widget.characterId)!;
@@ -77,7 +77,7 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
   int get _die => _targetDef?.hitDie ?? 8;
 
   /// The character as it will be after levelling up.
-  Character _preview() {
+  Character _preview({bool withSpells = true}) {
     final d = c.copy();
     final def = _targetDef;
     if (def == null) return d;
@@ -109,10 +109,8 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
         if (g.featAbility != null) d.otherBonus[g.featAbility!] = (d.otherBonus[g.featAbility!] ?? 0) + 1;
       }
     }
-    for (final id in [..._newCantrips, ..._newSpells]) {
-      final s = data.spellById(id);
-      if (s != null) d.spells.add(KnownSpell(ref: s.ref, level: s.level, prepared: s.level > 0));
-    }
+    final caster = withSpells ? _casterIn(d, target) : null;
+    if (caster != null) _spells.applyTo(d, data, caster);
     final before = CharacterStats(c, data).maxHp;
     final after = CharacterStats(d, data).maxHp;
     d.currentHp = (c.currentHp + after - before).clamp(0, after);
@@ -155,31 +153,36 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
 
   // ---------------------------------------------------------------- Spell counts
 
-  int _tableNumber(Character ch, String contains) {
+  /// The caster (class or subclass) that the levelled class gives [ch].
+  Caster? _casterIn(Character ch, ClassLevel? target) {
     final def = _targetDef;
-    if (def == null) return 0;
-    ClassLevel? cl;
-    for (final x in ch.classes) {
-      if (x.ref.id == def.id) cl = x;
+    if (def == null) return null;
+    final stats = CharacterStats(ch, data);
+    ClassLevel? cl = target;
+    if (cl == null) {
+      for (final x in ch.classes) {
+        if (x.ref.id == def.id) cl = x;
+      }
     }
-    if (cl == null) return 0;
-    for (final col in def.table.keys) {
-      if (col.toLowerCase().contains(contains)) return int.tryParse(def.tableValue(col, cl.level) ?? '') ?? 0;
-    }
-    return 0;
+    return stats.casterById(def.id) ?? stats.casterById(cl?.subclass?.id);
   }
 
-  int get _cantripGain => max(0, _tableNumber(_preview(), 'cantrip') - _tableNumber(c, 'cantrip'));
-  int get _spellGain => max(0, _tableNumber(_preview(), 'prepared') - _tableNumber(c, 'prepared'));
-
-  int get _maxSpellLevel {
-    final s = CharacterStats(_preview(), data);
-    var m = 0;
-    for (var i = 0; i < 9; i++) {
-      if (s.slots[i] > 0) m = i + 1;
-    }
-    return max(m, s.pact.$2);
+  /// The levelled class's caster before and after, and how many new
+  /// cantrips, spells and (for Wizards) prepared spells it gains.
+  (Caster?, Caster?) get _casterChange {
+    final d = _preview(withSpells: false);
+    return (_casterIn(c, null), _casterIn(d, null));
   }
+
+  int _gain(int Function(Caster) of) {
+    final (before, after) = _casterChange;
+    if (after == null) return 0;
+    return max(0, of(after) - (before == null ? 0 : of(before)));
+  }
+
+  int get _cantripGain => _gain((k) => k.cantripMax);
+  int get _spellGain => _gain((k) => k.def.style == 'spellbook' ? k.spellbookSize : (k.preparedMax ?? 0));
+  int get _prepareGain => _gain((k) => k.def.style == 'spellbook' ? (k.preparedMax ?? 0) : 0);
 
   // ---------------------------------------------------------------- Steps
 
@@ -196,7 +199,7 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
       ('Hit points', _hpStep, () => _rollHp && _hpRoll == null ? 'Roll or enter your Hit Points.' : null),
       if (needsSubclass) ('Subclass', _subclassStep, () => _subclass == null ? 'Choose a subclass.' : null),
       for (final g in _grants.values) (g.feature, () => _grantStep(g), () => _grantProblem(g)),
-      if (_cantripGain > 0 || _spellGain > 0) ('Spells', _spellsStep, () => null),
+      if (_cantripGain > 0 || _spellGain > 0 || _prepareGain > 0) ('Spells', _spellsStep, () => null),
       ('Summary', _summaryStep, () => null),
     ];
   }
@@ -210,8 +213,7 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
     _hpRoll = null;
     _subclass = null;
     _grants.clear();
-    _newCantrips.clear();
-    _newSpells.clear();
+    _spells.clear();
   }
 
   // Class --------------------------------------------------------------
@@ -522,48 +524,26 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
   // Spells -------------------------------------------------------------
 
   Widget _spellsStep() {
-    final def = _targetDef!;
-    final name = def.name.toLowerCase();
-    final known = c.spells.map((s) => s.ref.id).toSet();
-    final list = data.spells
-        .where((s) => !data.isSuperseded(s) && !known.contains(s.id) && s.classes.any((n) => n.toLowerCase() == name))
-        .toList();
-    final cantrips = list.where((s) => s.level == 0).toList();
-    final leveled = list.where((s) => s.level > 0 && s.level <= _maxSpellLevel).toList()
-      ..sort((a, b) => a.level != b.level ? a.level.compareTo(b.level) : a.name.compareTo(b.name));
-
-    Widget group(String title, List<SpellDef> spells, Set<String> chosen, int maxCount) => Section(
-      title: '$title · ${chosen.length} of $maxCount',
-      child: Column(
-        children: [
-          for (final s in spells)
-            CheckboxListTile(
-              dense: true,
-              value: chosen.contains(s.id),
-              onChanged: !chosen.contains(s.id) && chosen.length >= maxCount
-                  ? null
-                  : (v) => setState(() => v == true ? chosen.add(s.id) : chosen.remove(s.id)),
-              title: Text(s.name),
-              subtitle: Text('${spellLine(s)} · ${s.source}'),
-              secondary: IconButton(
-                icon: const Icon(Icons.info_outline),
-                tooltip: 'Details',
-                onPressed: () => showDetails(context, s.name, spellLine(s), describeSpell(s)),
-              ),
-            ),
-        ],
-      ),
-    );
-
+    final (_, after) = _casterChange;
+    if (after == null) return const SizedBox.shrink();
     return ListView(
       children: [
         _intro(
-          'At ${def.name} level $_newLevel you can prepare more spells'
-          '${_maxSpellLevel > 0 ? ', up to level $_maxSpellLevel' : ''}. Pick them now or later on the Spells tab. '
-          'You can also swap spells you already know there.',
+          'At ${_targetDef!.name} level $_newLevel you gain new spells. You can also change them later on the Spells tab.',
         ),
-        if (_cantripGain > 0) group('New cantrips', cantrips, _newCantrips, _cantripGain),
-        if (_spellGain > 0) group('New prepared spells', leveled, _newSpells, _spellGain),
+        SpellChooser(
+          data: data,
+          caster: after,
+          picks: _spells,
+          newCantrips: _cantripGain,
+          newSpells: _spellGain,
+          newPrepared: _prepareGain,
+          existing: [
+            for (final k in c.spells)
+              if (CharacterStats(c, data).casterOf(k) == after.id) k,
+          ],
+          onChanged: () => setState(() {}),
+        ),
       ],
     );
   }
@@ -591,8 +571,10 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
           'Ability Score Improvement: ${g.raise.entries.map((e) => '+${e.value} ${abilityNames[e.key]}').join(', ')}'
         else if (g.feat != null)
           'Feat: ${g.feat!.name}${g.featAbility != null ? ' (+1 ${abilityNames[g.featAbility]})' : ''}',
-      if (_newCantrips.isNotEmpty || _newSpells.isNotEmpty)
-        'New spells: ${[..._newCantrips, ..._newSpells].map((id) => data.spellById(id)?.name ?? id).join(', ')}',
+      if (_spells.cantrips.isNotEmpty || _spells.spells.isNotEmpty)
+        'New spells: ${[..._spells.cantrips, ..._spells.spells].map((id) => data.spellById(id)?.name ?? id).join(', ')}',
+      if (_spells.prepare.isNotEmpty)
+        'Prepared: ${_spells.prepare.map((id) => data.spellById(id)?.name ?? id).join(', ')}',
     ];
     return ListView(
       children: [

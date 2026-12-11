@@ -394,7 +394,9 @@ class SimpleSheet extends StatelessWidget {
     final (pactCount, pactLevel) = s.pact;
     final known = [...c.spells]
       ..sort((a, b) => a.level != b.level ? a.level.compareTo(b.level) : a.ref.name.compareTo(b.ref.name));
-    final ready = known.where((k) => k.level == 0 || k.prepared).toList();
+    final ready = known
+        .where((k) => k.level == 0 || k.prepared || s.casterById(s.casterOf(k))?.def.style != 'spellbook')
+        .toList();
 
     Widget pips(int total, int used, void Function(int) set) => Wrap(
       children: [
@@ -409,8 +411,11 @@ class SimpleSheet extends StatelessWidget {
     );
 
     return _card(context, 'Magic', Icons.auto_awesome_outlined, [
-      if (s.spellAbility != null)
-        Text('Spell attack d20 ${signed(s.spellAttack!)} · Save DC ${s.spellSaveDc}', style: t.titleSmall),
+      for (final k in s.casters)
+        Text(
+          '${s.casters.length > 1 ? '${k.name}: ' : ''}Spell attack d20 ${signed(k.attack)} · Save DC ${k.saveDc}',
+          style: t.titleSmall,
+        ),
       const SizedBox(height: 8),
       for (var lvl = 1; lvl <= 9; lvl++)
         if (slots[lvl - 1] > 0)

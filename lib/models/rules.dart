@@ -72,23 +72,23 @@ const _slotTable = <List<int>>[
   [4, 3, 3, 3, 3, 2, 2, 1, 1],
 ];
 
-/// Effective caster level from a list of (casterType, classLevel) pairs.
-/// Half casters round up (2024 rules), third casters round down.
+/// Effective caster level from a list of (casterType, classLevel) pairs,
+/// following the 2024 multiclass rules: full casters count all levels, half
+/// casters (Paladin, Ranger) half rounded up, third casters (Eldritch Knight,
+/// Arcane Trickster) a third rounded down. A single class uses its own table,
+/// which for third casters rounds up. Pact Magic is separate.
 int casterLevel(Iterable<(String, int)> classes) {
-  var total = 0.0;
-  final list = classes.where((c) => c.$1 != 'none' && c.$1 != 'pact').toList();
+  final list = classes.where((c) => c.$1 != 'none' && c.$1 != 'pact' && c.$2 > 0).toList();
+  var total = 0;
   for (final (type, level) in list) {
-    switch (type) {
-      case 'full':
-        total += level;
-      case 'half':
-        // A single half caster uses its own table, which rounds up.
-        total += list.length == 1 ? (level / 2).ceilToDouble() : level / 2;
-      case 'third':
-        total += list.length == 1 ? (level / 3).ceilToDouble() : level / 3;
-    }
+    total += switch (type) {
+      'full' => level,
+      'half' => (level + 1) ~/ 2,
+      'third' => list.length == 1 ? (level + 2) ~/ 3 : level ~/ 3,
+      _ => 0,
+    };
   }
-  return total.floor();
+  return total;
 }
 
 /// Spell slots for levels 1..9 given an effective caster level.
