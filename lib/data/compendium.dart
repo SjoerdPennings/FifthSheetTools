@@ -525,6 +525,9 @@ class SourcePack {
   /// Where this pack is stored on disk (null for the bundled SRD).
   final String? path;
 
+  /// Full names of the book sources in this pack, e.g. "XPHB" -> "Player's Handbook (2024)".
+  final Map<String, String> bookNames;
+
   SourcePack({
     required this.info,
     this.classes = const [],
@@ -534,6 +537,7 @@ class SourcePack {
     this.spells = const [],
     this.items = const [],
     this.path,
+    this.bookNames = const {},
   });
 
   int get entryCount =>
@@ -565,6 +569,7 @@ class SourcePack {
       spells: _list(j['spells'], SpellDef.fromJson),
       items: _list(j['items'], ItemDef.fromJson),
       path: path,
+      bookNames: ((j['bookNames'] as Map?) ?? {}).map((k, v) => MapEntry(k.toString(), v.toString())),
     );
   }
 
@@ -594,6 +599,7 @@ class SourcePack {
       feats: feats.where(k).toList(),
       spells: spells.where((s) => s.level < 0 || k(s)).toList(),
       items: items.where(k).toList(),
+      bookNames: {for (final s in keep) s: bookNames[s] ?? s},
     );
   }
 
@@ -631,6 +637,7 @@ class SourcePack {
         'feats': feats.map((e) => e.toJson()).toList(),
         'spells': spells.map((e) => e.toJson()).toList(),
         'items': items.map((e) => e.toJson()).toList(),
+        if (bookNames.isNotEmpty) 'bookNames': bookNames,
       };
 }
 

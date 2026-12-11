@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:dnd_sheet/app_state.dart';
 import 'package:dnd_sheet/data/compendium.dart';
 import 'package:dnd_sheet/data/fivetools_import.dart';
+import 'package:dnd_sheet/data/source_names.dart';
+import 'package:dnd_sheet/data/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Runs the importer against a real 5e.tools data folder when
@@ -16,7 +18,15 @@ void main() {
     for (final f in files) {
       importer.addFile(f, jsonDecode(File(f).readAsStringSync()));
     }
-    final pack = importer.build(id: 'real', name: 'real');
+    final state = AppState(Storage(Directory.systemTemp.createTempSync('rd')), SourcePack(info: SourceInfo(id: 's', name: 's')), [], []);
+    final pending = await state.readFiveTools(files);
+    final pack = pending.pack;
+    // ignore: avoid_print
+    print((pack.sourceCounts.keys.toList()..sort()).map((s) => '$s=${pack.bookNames[s]}${isPlaytest(s) ? ' [UA]' : ''}').join('\n'));
+    final saved = await state.commitImport(pending, pack.sourceCounts.keys.toSet(), 'All');
+    // ignore: avoid_print
+    print(saved.map((p) => '${p.info.name}: ${p.bookSources.length} books').join(' | '));
+    expect(saved.length, 2);
     final counts = pack.sourceCounts;
     // ignore: avoid_print
     print('${files.length} files, ${pack.entryCount} entries, ${importer.warnings.length} warnings');

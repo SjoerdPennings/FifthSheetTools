@@ -33,6 +33,7 @@ class Storage {
 
   /// Writes through a temporary file so a crash never leaves half a file.
   static Future<void> _writeAtomic(File f, String content) async {
+    await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(content, flush: true);
     await tmp.rename(f.path);
