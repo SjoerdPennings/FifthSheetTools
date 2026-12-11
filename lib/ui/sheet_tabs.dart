@@ -233,36 +233,206 @@ class SpellsTab extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             tooltip: i < used ? 'Expended' : 'Available',
             icon: Icon(i < used ? Icons.radio_button_unchecked : Icons.circle, color: color),
-            onPressed: () => set(i < used ? i : i + 1),
+            onPressed: () => edit(() => set(i < used ? i : i + 1)),
           ),
       ],
     );
   }
 
+  /// Adds a spell, optionally from one caster's list and up to a level.
+  Future<void> _add(BuildContext context, {Caster? caster, required bool cantrip}) async {
+    final data = AppScope.of(context).data;
+    final have = {
+      for (final k in c.spells)
+        if (s.casterOf(k) == caster?.id) k.ref.id,
+    };
+    final list = caster?.spellList.toLowerCase();
+    final maxLevel = caster?.maxSpellLevel ?? 9;
+    final pick = await pickEntry<SpellDef>(
+      context,
+      data: data,
+      title: caster == null
+          ? 'Add a spell'
+          : cantrip
+          ? '${caster.name} cantrip'
+          : '${caster.name} spell',
+      entries:
+          data.spells
+              .where((e) => !have.contains(e.id) && (cantrip ? e.level == 0 : (caster == null || e.level > 0)))
+              .toList()
+            ..sort((a, b) => a.level != b.level ? a.level.compareTo(b.level) : a.name.compareTo(b.name)),
+      subtitle: spellLine,
+      details: describeSpell,
+      filters: [
+        if (list != null) ('${caster!.spellList} spells', (e) => e.classes.any((n) => n.toLowerCase() == list)),
+        if (caster != null && !cantrip) ('Up to level $maxLevel', (e) => e.level <= maxLevel),
+      ],
+    );
+    if (pick == null) return;
+    edit(
+      () => c.spells.add(
+        KnownSpell(
+          ref: pick.ref,
+          level: pick.level,
+          casterId: caster?.id,
+          // Spellbook spells start unprepared; everyone else's are ready.
+          prepared: caster?.def.style != 'spellbook',
+        ),
+      ),
+    );
+  }
+
+  Widget _spellRow(BuildContext context, KnownSpell k, Caster? caster, {bool canPrepareMore = true}) {
+    final data = AppScope.of(context).data;
+    final def = data.spellById(k.ref.id);
+    final book = caster?.def.style == 'spellbook' && k.level > 0;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: book && !k.alwaysPrepared
+          ? Checkbox(
+              value: k.prepared,
+              onChanged: !k.prepared && !canPrepareMore ? null : (v) => edit(() => k.prepared = v == true),
+            )
+          : Icon(k.level == 0 ? Icons.auto_awesome_outlined : Icons.bookmark_outline),
+      title: Text(k.ref.name + (k.alwaysPrepared ? '  (always prepared)' : '')),
+      subtitle: Text(
+        def == null ? '${k.ref.source} · not in your game data' : '${def.castingTime} · ${def.range} · ${def.duration}',
+      ),
+      onTap: def == null
+          ? null
+          : () => showDetails(context, def.name, '${spellLine(def)} · ${def.source}', describeSpell(def)),
+      trailing: PopupMenuButton<String>(
+        onSelected: (v) => edit(() {
+          if (v == 'always') {
+            k.alwaysPrepared = !k.alwaysPrepared;
+            if (k.alwaysPrepared) k.prepared = true;
+          }
+          if (v == 'remove') c.spells.remove(k);
+          if (v.startsWith('move:')) k.casterId = v.substring(5) == '-' ? '' : v.substring(5);
+        }),
+        itemBuilder: (_) => [
+          if (k.level > 0)
+            PopupMenuItem(
+              value: 'always',
+              child: Text(k.alwaysPrepared ? 'Count it as a normal spell' : 'Always prepared (doesn\'t count)'),
+            ),
+          for (final other in s.casters)
+            if (other.id != caster?.id) PopupMenuItem(value: 'move:${other.id}', child: Text('Move to ${other.name}')),
+          if (caster != null) const PopupMenuItem(value: 'move:-', child: Text('Move to other spells')),
+          PopupMenuItem(value: 'remove', child: Text(book ? 'Remove from spellbook' : 'Remove')),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _byLevel(BuildContext context, List<KnownSpell> spells, Caster? caster, {bool canPrepareMore = true}) {
+    final t = Theme.of(context).textTheme;
+    final levels = {for (final k in spells) k.level}.toList()..sort();
+    return [
+      for (final lvl in levels) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(spellLevelNames[lvl.clamp(0, 9)], style: t.titleSmall),
+        ),
+        for (final k in spells.where((k) => k.level == lvl).toList()..sort((a, b) => a.ref.name.compareTo(b.ref.name)))
+          _spellRow(context, k, caster, canPrepareMore: canPrepareMore),
+      ],
+    ];
+  }
+
+  Widget _casterSection(BuildContext context, Caster k) {
+    final t = Theme.of(context).textTheme;
+    final spells = k.spells(s.casterOf);
+    final cantrips = spells.where((x) => x.level == 0).toList();
+    final leveled = spells.where((x) => x.level > 0).toList();
+    final counted = leveled.where((x) => !x.alwaysPrepared).toList();
+    final book = k.def.style == 'spellbook';
+    final preparedCount = book ? counted.where((x) => x.prepared).length : counted.length;
+    final max = k.preparedMax;
+    final canPrepareMore = max == null || preparedCount < max;
+    final word = k.def.style == 'known' ? 'Known' : 'Prepared';
+
+    Widget chip(String label, int have, int? limit) => Chip(
+      label: Text(limit == null ? '$label $have' : '$label $have / $limit'),
+      backgroundColor: limit != null && have > limit ? Theme.of(context).colorScheme.errorContainer : null,
+    );
+
+    return Section(
+      title: '${k.name} spells · level ${k.level}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              Text(
+                '${abilityNames[k.ability] ?? k.ability} · Save DC ${k.saveDc} · Attack ${signed(k.attack)}',
+                style: t.titleSmall,
+              ),
+              Text(
+                k.def.type == 'pact'
+                    ? 'Pact Magic, slot level ${k.maxSpellLevel}'
+                    : 'Spells up to level ${k.maxSpellLevel}',
+                style: t.bodyMedium,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (k.cantripMax > 0 || cantrips.isNotEmpty) chip('Cantrips', cantrips.length, k.cantripMax),
+              if (book) chip('Spellbook', counted.length, k.spellbookSize),
+              chip(word, preparedCount, max),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(k.changeRule, style: t.bodySmall),
+          ),
+          ..._byLevel(context, cantrips, k),
+          ..._byLevel(context, leveled, k, canPrepareMore: canPrepareMore),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (k.cantripMax > 0)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add a cantrip'),
+                  onPressed: () => _add(context, caster: k, cantrip: true),
+                ),
+              if (k.maxSpellLevel > 0)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: Text(switch (k.def.style) {
+                    'spellbook' => 'Add to spellbook',
+                    'known' => 'Learn a spell',
+                    _ => 'Prepare a spell',
+                  }),
+                  onPressed: () => _add(context, caster: k, cantrip: false),
+                ),
+            ],
+          ),
+          if (book)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Tick the spellbook spells you have prepared today.', style: t.bodySmall),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final data = AppScope.of(context).data;
     final slots = s.slots;
     final (pactCount, pactLevel) = s.pact;
-    final classNames = c.classes.map((e) => e.ref.name.toLowerCase()).toSet();
-    final t = Theme.of(context).textTheme;
-
-    final casting = Section(
-      title: 'Spellcasting',
-      child: s.spellAbility == null
-          ? const Text(
-              'Your class has no Spellcasting feature. You can still add spells from feats or species traits below.',
-            )
-          : Wrap(
-              spacing: 24,
-              runSpacing: 8,
-              children: [
-                Text('Ability: ${abilityNames[s.spellAbility]}', style: t.titleMedium),
-                Text('Save DC: ${s.spellSaveDc}', style: t.titleMedium),
-                Text('Attack: ${signed(s.spellAttack!)}', style: t.titleMedium),
-              ],
-            ),
-    );
+    final casters = s.casters;
 
     final slotRows = <Widget>[
       for (var lvl = 1; lvl <= 9; lvl++)
@@ -282,77 +452,31 @@ class SpellsTab extends StatelessWidget {
         ),
     ];
 
-    final byLevel = <int, List<KnownSpell>>{};
-    for (final k in c.spells) {
-      (byLevel[k.level] ??= []).add(k);
-    }
-    final levels = byLevel.keys.toList()..sort();
-
-    final known = Section(
-      title: 'Spells',
+    final other = [
+      for (final k in c.spells)
+        if (s.casterOf(k) == null) k,
+    ];
+    final otherSection = Section(
+      title: casters.isEmpty ? 'Spells' : 'Other spells',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (c.spells.isEmpty) const Text('No spells yet.'),
-          for (final lvl in levels) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(spellLevelNames[lvl.clamp(0, 9)], style: t.titleSmall),
-            ),
-            for (final k in byLevel[lvl]!..sort((a, b) => a.ref.name.compareTo(b.ref.name)))
-              Builder(
-                builder: (context) {
-                  final def = data.spellById(k.ref.id);
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    leading: lvl == 0
-                        ? const Icon(Icons.auto_awesome_outlined)
-                        : Checkbox(value: k.prepared, onChanged: (v) => edit(() => k.prepared = v == true)),
-                    title: Text(k.ref.name),
-                    subtitle: Text(
-                      def == null
-                          ? '${k.ref.source} · not in your game data'
-                          : '${def.castingTime} · ${def.range} · ${def.duration}',
-                    ),
-                    onTap: def == null
-                        ? null
-                        : () => showDetails(context, def.name, '${spellLine(def)} · ${def.source}', describeSpell(def)),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Remove spell',
-                      onPressed: () => edit(() => c.spells.remove(k)),
-                    ),
-                  );
-                },
-              ),
-          ],
+          Text(
+            casters.isEmpty
+                ? 'Your class has no Spellcasting feature. Add spells you get from feats, your species or items here.'
+                : 'Spells from feats, your species or items. They don\'t count against your class limits.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          ..._byLevel(context, other, null),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               icon: const Icon(Icons.add),
               label: const Text('Add a spell'),
-              onPressed: () async {
-                final have = c.spells.map((e) => e.ref.id).toSet();
-                final pick = await pickEntry<SpellDef>(
-                  context,
-                  data: data,
-                  title: 'Spell',
-                  entries: data.spells.where((e) => !have.contains(e.id)).toList()
-                    ..sort((a, b) => a.level != b.level ? a.level.compareTo(b.level) : a.name.compareTo(b.name)),
-                  subtitle: spellLine,
-                  details: describeSpell,
-                  filters: [
-                    if (classNames.isNotEmpty)
-                      ('Your classes\' spell lists', (e) => e.classes.any((n) => classNames.contains(n.toLowerCase()))),
-                  ],
-                );
-                if (pick != null) edit(() => c.spells.add(KnownSpell(ref: pick.ref, level: pick.level)));
-              },
+              onPressed: () => _add(context, cantrip: false),
             ),
           ),
-          Text('Tick a spell to mark it prepared.', style: t.bodySmall),
         ],
       ),
     );
@@ -360,14 +484,24 @@ class SpellsTab extends StatelessWidget {
     return ResponsiveColumns(
       groups: [
         [
-          casting,
           if (slotRows.isNotEmpty)
             Section(
               title: 'Spell slots',
-              child: Column(children: slotRows),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...slotRows,
+                  if (pactCount > 0 && slots.any((x) => x > 0))
+                    Text(
+                      'Pact Magic slots come back on a Short Rest and can cast any of your spells.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
             ),
+          if (casters.isEmpty || other.isNotEmpty) otherSection,
         ],
-        [known],
+        [for (final k in casters) _casterSection(context, k), if (casters.isNotEmpty && other.isEmpty) otherSection],
       ],
     );
   }

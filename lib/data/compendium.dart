@@ -66,17 +66,84 @@ class SkillChoices {
   Map<String, dynamic> toJson() => {'count': count, 'from': from};
 }
 
+/// How a class (or a subclass like the Eldritch Knight) casts spells.
+class SpellcastingDef {
+  /// full, half, third or pact.
+  final String type;
+  final String ability;
+
+  /// prepared: choose from the whole class list, change after a Long Rest.
+  /// known: a fixed list, swap one spell when you gain a level.
+  /// spellbook: the Wizard; prepare from the spells in your spellbook.
+  final String style;
+
+  /// Cantrips, and prepared (or known) spells, by class level 1-20.
+  final List<int> cantrips, prepared;
+
+  /// Spells added to the spellbook at each level (Wizard: 6, then 2 a level).
+  final List<int> spellbook;
+
+  /// 2014-style prepared count, e.g. "<$level$> + <$wis_mod$>".
+  final String formula;
+
+  /// The class whose spell list is used (Eldritch Knights use the Wizard's).
+  final String spellList;
+
+  const SpellcastingDef({
+    required this.type,
+    required this.ability,
+    this.style = 'prepared',
+    this.cantrips = const [],
+    this.prepared = const [],
+    this.spellbook = const [],
+    this.formula = '',
+    this.spellList = '',
+  });
+
+  static int at(List<int> list, int level) =>
+      level < 1 || list.isEmpty ? 0 : list[(level > list.length ? list.length : level) - 1];
+
+  factory SpellcastingDef.fromJson(Map<String, dynamic> j) {
+    List<int> ints(Object? v) => ((v as List?) ?? const []).map((e) => _int(e)).toList();
+    return SpellcastingDef(
+      type: _str(j['type']),
+      ability: _str(j['ability']),
+      style: j['style']?.toString() ?? 'prepared',
+      cantrips: ints(j['cantrips']),
+      prepared: ints(j['prepared']),
+      spellbook: ints(j['spellbook']),
+      formula: _str(j['formula']),
+      spellList: _str(j['spellList']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'type': type,
+    'ability': ability,
+    'style': style,
+    if (cantrips.isNotEmpty) 'cantrips': cantrips,
+    if (prepared.isNotEmpty) 'prepared': prepared,
+    if (spellbook.isNotEmpty) 'spellbook': spellbook,
+    if (formula.isNotEmpty) 'formula': formula,
+    if (spellList.isNotEmpty) 'spellList': spellList,
+  };
+}
+
 class SubclassDef extends Entry {
   @override
   final String id, name, source;
   final List<Feature> features;
-  SubclassDef({required this.id, required this.name, required this.source, required this.features});
+
+  /// Spellcasting granted by the subclass itself (Eldritch Knight, Arcane Trickster).
+  final SpellcastingDef? casting;
+  SubclassDef({required this.id, required this.name, required this.source, required this.features, this.casting});
 
   factory SubclassDef.fromJson(Map<String, dynamic> j) => SubclassDef(
     id: _str(j['id']),
     name: _str(j['name']),
     source: _str(j['source']),
     features: ((j['features'] as List?) ?? []).map((e) => Feature.fromJson(e)).toList(),
+    casting: j['casting'] is Map ? SpellcastingDef.fromJson(Map<String, dynamic>.from(j['casting'])) : null,
   );
 
   Map<String, dynamic> toJson() => {
@@ -84,6 +151,7 @@ class SubclassDef extends Entry {
     'name': name,
     'source': source,
     'features': features.map((f) => f.toJson()).toList(),
+    if (casting != null) 'casting': casting!.toJson(),
   };
 }
 
@@ -117,6 +185,9 @@ class ClassDef extends Entry {
   /// Tasha's sidekick classes, meant for companions rather than players.
   final bool sidekick;
 
+  /// Spellcasting details recorded on import; see [casting].
+  final SpellcastingDef? castingData;
+
   ClassDef({
     required this.id,
     required this.name,
@@ -138,6 +209,7 @@ class ClassDef extends Entry {
     this.subclassOnly = false,
     this.reskinOf = '',
     this.sidekick = false,
+    this.castingData,
   });
 
   factory ClassDef.fromJson(Map<String, dynamic> j) => ClassDef(
@@ -163,6 +235,7 @@ class ClassDef extends Entry {
     subclassOnly: j['subclassOnly'] == true,
     reskinOf: _str(j['reskinOf']),
     sidekick: j['sidekick'] == true,
+    castingData: j['casting'] is Map ? SpellcastingDef.fromJson(Map<String, dynamic>.from(j['casting'])) : null,
   );
 
   Map<String, dynamic> toJson() => {
@@ -186,7 +259,41 @@ class ClassDef extends Entry {
     if (subclassOnly) 'subclassOnly': true,
     if (reskinOf.isNotEmpty) 'reskinOf': reskinOf,
     if (sidekick) 'sidekick': true,
+    if (castingData != null) 'casting': castingData!.toJson(),
   };
+
+  /// How this class casts spells, or null. For data without recorded
+  /// details (the SRD, older imports) it is worked out from the class table
+  /// and the 2024 rules for the core classes.
+  SpellcastingDef? get casting {
+    if (castingData != null) return castingData;
+    if (casterType == 'none' || spellAbility == null) return null;
+    List<int> column(String part) {
+      for (final col in table.keys) {
+        if (col.toLowerCase().contains(part)) {
+          return [for (var l = 1; l <= 20; l++) int.tryParse(tableValue(col, l) ?? '') ?? 0];
+        }
+      }
+      return const [];
+    }
+
+    final n = name.toLowerCase();
+    final style = n == 'wizard'
+        ? 'spellbook'
+        : const {'bard', 'sorcerer', 'warlock'}.contains(n)
+        ? 'known'
+        : column('known').isNotEmpty
+        ? 'known'
+        : 'prepared';
+    return SpellcastingDef(
+      type: casterType,
+      ability: spellAbility!,
+      style: style,
+      cantrips: column('cantrip'),
+      prepared: column('prepared').isNotEmpty ? column('prepared') : column('known'),
+      spellbook: style == 'spellbook' ? [6, for (var i = 0; i < 19; i++) 2] : const [],
+    );
+  }
 
   /// Value of a class table column at a level, using the closest lower level.
   String? tableValue(String column, int level) {

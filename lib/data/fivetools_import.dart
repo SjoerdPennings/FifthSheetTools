@@ -332,11 +332,41 @@ class FiveToolsImporter {
           table: _classTable(c['classTableGroups']),
           subclasses: subclasses,
           reskinOf: _reskinOf(c['reskinOf']),
+          castingData: _casting(c, name),
           sidekick: c['isSidekick'] == true,
         ),
       );
     }
     return out;
+  }
+
+  /// Reads 5e.tools spellcasting fields into a [SpellcastingDef].
+  SpellcastingDef? _casting(Map<String, dynamic> c, String spellList) {
+    final type = switch (_str(c['casterProgression'])) {
+      'full' => 'full',
+      '1/2' || 'artificer' => 'half',
+      '1/3' => 'third',
+      'pact' => 'pact',
+      _ => '',
+    };
+    final ability = _str(c['spellcastingAbility']);
+    if (type.isEmpty || ability.isEmpty) return null;
+    List<int> ints(Object? v) => v is List ? v.map((e) => (e as num?)?.toInt() ?? 0).toList() : const [];
+    final style = c['spellsKnownProgressionFixed'] != null
+        ? 'spellbook'
+        : (_str(c['preparedSpellsChange']) == 'level' || c['spellsKnownProgression'] != null)
+        ? 'known'
+        : 'prepared';
+    return SpellcastingDef(
+      type: type,
+      ability: ability,
+      style: style,
+      cantrips: ints(c['cantripProgression']),
+      prepared: ints(c['preparedSpellsProgression'] ?? c['spellsKnownProgression']),
+      spellbook: ints(c['spellsKnownProgressionFixed']),
+      formula: _str(c['preparedSpells']),
+      spellList: spellList,
+    );
   }
 
   String _reskinOf(Object? v) {
@@ -417,7 +447,14 @@ class FiveToolsImporter {
     }
     features.sort((a, b) => a.level.compareTo(b.level));
     // The first feature usually just repeats the subclass name as an intro.
-    return SubclassDef(id: _id(_str(s['name']), source), name: _str(s['name']), source: source, features: features);
+    return SubclassDef(
+      id: _id(_str(s['name']), source),
+      name: _str(s['name']),
+      source: source,
+      features: features,
+      // Subclass casters (Eldritch Knight, Arcane Trickster) use the Wizard list.
+      casting: _casting(s, 'Wizard'),
+    );
   }
 
   String _primaryAbility(Object? v) {

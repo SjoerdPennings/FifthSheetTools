@@ -8,6 +8,7 @@ import '../models/rules.dart';
 import 'build_tab.dart' show applyBackground;
 import 'describe.dart';
 import 'sheet_screen.dart';
+import 'spell_chooser.dart';
 import 'widgets.dart';
 
 enum _Method { standard, pointBuy, manual }
@@ -38,8 +39,7 @@ class _WizardScreenState extends State<WizardScreen> {
   String? _backgroundOption;
 
   // Spells
-  final Set<String> _cantrips = {};
-  final Set<String> _prepared = {};
+  final SpellPicks _spells = SpellPicks();
 
   Compendium get data => AppScope.of(context).data;
   ClassDef? get _class => c.classes.isEmpty ? null : data.classById(c.classes.first.ref.id);
@@ -65,7 +65,7 @@ class _WizardScreenState extends State<WizardScreen> {
     if (data.isSidekick(e)) 'sidekick',
   ].join(' · ');
 
-  bool get _isCaster => _cantripCount > 0 || _preparedCount > 0;
+  bool get _isCaster => _caster != null && (_caster!.cantripMax > 0 || _spellCount > 0);
 
   // ---------------------------------------------------------------- Class
 
@@ -92,8 +92,7 @@ class _WizardScreenState extends State<WizardScreen> {
                 onChanged: (v) => setState(() {
                   cl.level = v;
                   if (cls != null && v < cls.subclassLevel) cl.subclass = null;
-                  _cantrips.clear();
-                  _prepared.clear();
+                  _spells.clear();
                 }),
               ),
               if (cls != null && cl.level >= cls.subclassLevel)
@@ -128,8 +127,7 @@ class _WizardScreenState extends State<WizardScreen> {
               _classSkills.clear();
               _classOption = null;
               _picked.removeWhere((k, _) => k.startsWith('class/'));
-              _cantrips.clear();
-              _prepared.clear();
+              _spells.clear();
               _assigned.updateAll((k, v) => null);
             }),
           ),
@@ -627,73 +625,33 @@ class _WizardScreenState extends State<WizardScreen> {
 
   // ---------------------------------------------------------------- Spells
 
-  int _tableNumber(String contains) {
-    final cls = _class;
-    if (cls == null || c.classes.isEmpty) return 0;
-    for (final col in cls.table.keys) {
-      if (col.toLowerCase().contains(contains)) {
-        return int.tryParse(cls.tableValue(col, c.classes.first.level) ?? '') ?? 0;
-      }
-    }
-    return 0;
+  Caster? get _caster {
+    final list = _stats.casters;
+    return list.isEmpty ? null : list.first;
   }
 
-  int get _cantripCount => _tableNumber('cantrip');
-  int get _preparedCount => _tableNumber('prepared');
-
-  int get _maxSpellLevel {
-    final s = _stats;
-    var max = 0;
-    for (var i = 0; i < 9; i++) {
-      if (s.slots[i] > 0) max = i + 1;
-    }
-    final (_, pactLevel) = s.pact;
-    return pactLevel > max ? pactLevel : max;
+  int get _spellCount {
+    final k = _caster;
+    if (k == null) return 0;
+    return k.def.style == 'spellbook' ? k.spellbookSize : (k.preparedMax ?? 0);
   }
+
+  int get _prepareCount => _caster?.def.style == 'spellbook' ? (_caster!.preparedMax ?? 0) : 0;
 
   Widget _spellsStep() {
-    final cls = _class!;
-    final name = cls.name.toLowerCase();
-    final list = data.spells
-        .where((s) => !data.isSuperseded(s) && s.classes.any((n) => n.toLowerCase() == name))
-        .toList();
-    final cantrips = list.where((s) => s.level == 0).toList();
-    final leveled = list.where((s) => s.level > 0 && s.level <= _maxSpellLevel).toList()
-      ..sort((a, b) => a.level != b.level ? a.level.compareTo(b.level) : a.name.compareTo(b.name));
-
-    Widget group(String title, List<SpellDef> spells, Set<String> chosen, int max) => Section(
-      title: '$title · ${chosen.length} of $max',
-      child: spells.isEmpty
-          ? const Text('No spells for this class in your game data.')
-          : Column(
-              children: [
-                for (final s in spells)
-                  CheckboxListTile(
-                    dense: true,
-                    value: chosen.contains(s.id),
-                    onChanged: !chosen.contains(s.id) && chosen.length >= max
-                        ? null
-                        : (v) => setState(() => v == true ? chosen.add(s.id) : chosen.remove(s.id)),
-                    title: Text(s.name),
-                    subtitle: Text('${spellLine(s)} · ${s.source}'),
-                    secondary: IconButton(
-                      icon: const Icon(Icons.info_outline),
-                      tooltip: 'Details',
-                      onPressed: () => showDetails(context, s.name, spellLine(s), describeSpell(s)),
-                    ),
-                  ),
-              ],
-            ),
-    );
-
+    final k = _caster!;
     return ListView(
       children: [
-        _intro(
-          'Choose the spells you know at level ${c.classes.first.level}. You can change them later on the '
-          'Spells tab. Spells from your subclass or feats can be added there too.',
+        _intro('Choose your ${k.name} spells. You can change them later on the Spells tab.'),
+        SpellChooser(
+          data: data,
+          caster: k,
+          picks: _spells,
+          newCantrips: k.cantripMax,
+          newSpells: _spellCount,
+          newPrepared: _prepareCount,
+          onChanged: () => setState(() {}),
         ),
-        if (_cantripCount > 0) group('Cantrips', cantrips, _cantrips, _cantripCount),
-        if (_preparedCount > 0) group('Prepared spells', leveled, _prepared, _preparedCount),
       ],
     );
   }
@@ -752,8 +710,8 @@ class _WizardScreenState extends State<WizardScreen> {
               const SizedBox(height: 8),
               Text('Skills: ${{...c.skillProficiencies, ..._classSkills}.map(titleCase).join(', ')}'),
               if (c.feats.isNotEmpty) Text('Feats: ${c.feats.map((f) => f.name).join(', ')}'),
-              if (_cantrips.isNotEmpty || _prepared.isNotEmpty)
-                Text('Spells: ${_cantrips.length} cantrips, ${_prepared.length} prepared'),
+              if (!_spells.isEmpty)
+                Text('Spells: ${_spells.cantrips.length} cantrips, ${_spells.spells.length} spells'),
             ],
           ),
         ),
@@ -770,10 +728,8 @@ class _WizardScreenState extends State<WizardScreen> {
       if (!c.skillProficiencies.contains(sk)) c.skillProficiencies.add(sk);
     }
     _applyEquipment();
-    for (final id in [..._cantrips, ..._prepared]) {
-      final s = data.spellById(id);
-      if (s != null) c.spells.add(KnownSpell(ref: s.ref, level: s.level, prepared: s.level > 0));
-    }
+    final caster = _caster;
+    if (caster != null) _spells.applyTo(c, data, caster);
     c.currentHp = _stats.maxHp;
     c.createdAt = DateTime.now();
     state.addCharacter(c);

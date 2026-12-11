@@ -67,13 +67,127 @@ class InventoryItem {
 class KnownSpell {
   Ref ref;
   int level;
+
+  /// For spellbook casters: prepared today. Other casters' spells are
+  /// always ready to cast.
   bool prepared;
-  KnownSpell({required this.ref, required this.level, this.prepared = false});
 
-  factory KnownSpell.fromJson(Map<String, dynamic> j) =>
-      KnownSpell(ref: _ref(j['spell'])!, level: (j['level'] as num?)?.toInt() ?? 0, prepared: j['prepared'] == true);
+  /// The class (or subclass) this spell belongs to, or null for spells from
+  /// feats, species, items and so on.
+  String? casterId;
 
-  Map<String, dynamic> toJson() => {'spell': ref.toJson(), 'level': level, 'prepared': prepared};
+  /// Always prepared (from a subclass or feature): doesn't count against
+  /// the class's limit.
+  bool alwaysPrepared;
+
+  KnownSpell({
+    required this.ref,
+    required this.level,
+    this.prepared = false,
+    this.casterId,
+    this.alwaysPrepared = false,
+  });
+
+  factory KnownSpell.fromJson(Map<String, dynamic> j) => KnownSpell(
+    ref: _ref(j['spell'])!,
+    level: (j['level'] as num?)?.toInt() ?? 0,
+    prepared: j['prepared'] == true,
+    casterId: j['caster']?.toString(),
+    alwaysPrepared: j['always'] == true,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'spell': ref.toJson(),
+    'level': level,
+    'prepared': prepared,
+    if (casterId != null) 'caster': casterId,
+    if (alwaysPrepared) 'always': true,
+  };
+}
+
+/// One spellcasting class (or subclass) of a character, with its numbers
+/// at the character's current level.
+class Caster {
+  /// The class id, or the subclass id for subclass casters.
+  final String id;
+  final String name;
+  final int level;
+  final SpellcastingDef def;
+  final Character c;
+  Caster(this.id, this.name, this.level, this.def, this.c);
+
+  String get ability => def.ability;
+  int get saveDc => 8 + c.proficiency + c.mod(ability);
+  int get attack => c.proficiency + c.mod(ability);
+
+  /// The class whose spell list this caster picks from.
+  String get spellList => def.spellList.isNotEmpty ? def.spellList : name;
+
+  int get cantripMax => SpellcastingDef.at(def.cantrips, level);
+
+  /// Prepared (or known) spells of level 1+, or null when there is no limit
+  /// in the data.
+  int? get preparedMax {
+    final fromList = SpellcastingDef.at(def.prepared, level);
+    if (fromList > 0 || def.prepared.isNotEmpty) return fromList;
+    if (def.formula.isNotEmpty) return _formula(def.formula);
+    return null;
+  }
+
+  /// Spells that should be in a Wizard's spellbook by now.
+  int get spellbookSize {
+    var n = 0;
+    for (var l = 0; l < level && l < def.spellbook.length; l++) {
+      n += def.spellbook[l];
+    }
+    return n;
+  }
+
+  int _formula(String f) {
+    var total = 0;
+    for (final term in f.split('+')) {
+      var t = term.trim().replaceAll('<\$level\$>', '$level');
+      final mod = RegExp(r'<\$(\w{3})_mod\$>').firstMatch(t);
+      if (mod != null) t = t.replaceFirst(mod[0]!, '${c.mod(mod[1]!)}');
+      final parts = t.split('/');
+      var v = int.tryParse(parts.first.trim()) ?? 0;
+      if (parts.length > 1) v = v ~/ (int.tryParse(parts[1].trim()) ?? 1);
+      total += v;
+    }
+    return total < 1 ? 1 : total;
+  }
+
+  /// Highest spell level this class can prepare, counted as if it were the
+  /// character's only class (2024 multiclass rule).
+  int get maxSpellLevel {
+    if (def.type == 'pact') return pactSlots(level).$2;
+    final slots = spellSlots(casterLevel([(def.type, level)]));
+    var m = 0;
+    for (var i = 0; i < 9; i++) {
+      if (slots[i] > 0) m = i + 1;
+    }
+    return m;
+  }
+
+  /// When the player may change this class's spells.
+  String get changeRule {
+    final n = name.toLowerCase();
+    return switch (def.style) {
+      'spellbook' =>
+        'Prepare spells from your spellbook; change them after a Long Rest. '
+            'Each level adds ${def.spellbook.length > 1 ? def.spellbook[1] : 2} spells to your spellbook.',
+      'known' => 'When you gain a level you can replace one of these spells with another from the $spellList list.',
+      _ when (n == 'paladin' || n == 'ranger') && def.formula.isEmpty =>
+        'After a Long Rest you can replace one prepared spell with another from the $spellList list.',
+      _ => 'After a Long Rest you can change any of your prepared spells.',
+    };
+  }
+
+  /// Spells of this caster ([effective] maps spells without a caster).
+  List<KnownSpell> spells(String? Function(KnownSpell) effective) => [
+    for (final k in c.spells)
+      if (effective(k) == id) k,
+  ];
 }
 
 /// A player character. Everything here is the player's own choices and
@@ -420,29 +534,56 @@ class CharacterStats {
 
   // ---- Spellcasting ----
 
-  List<(ClassDef, ClassLevel)> get casterClasses => [
-    for (final cl in c.classes)
-      if (data.classById(cl.ref.id) case final def? when def.casterType != 'none') (def, cl),
-  ];
+  /// Each spellcasting class, plus subclasses that grant spellcasting
+  /// (Eldritch Knight, Arcane Trickster).
+  List<Caster> get casters {
+    final out = <Caster>[];
+    for (final cl in c.classes) {
+      final def = data.classById(cl.ref.id);
+      final casting = def?.casting;
+      if (def != null && casting != null) {
+        out.add(Caster(def.id, def.name, cl.level, casting, c));
+        continue;
+      }
+      final sub = data.subclass(cl.ref.id, cl.subclass?.id);
+      if (sub?.casting != null) out.add(Caster(sub!.id, sub.name, cl.level, sub.casting!, c));
+    }
+    return out;
+  }
 
-  bool get isCaster => casterClasses.isNotEmpty || c.spells.isNotEmpty;
-
-  String? get spellAbility {
-    for (final (def, _) in casterClasses) {
-      if (def.spellAbility != null) return def.spellAbility;
+  Caster? casterById(String? id) {
+    for (final k in casters) {
+      if (k.id == id) return k;
     }
     return null;
   }
 
-  int? get spellSaveDc => spellAbility == null ? null : 8 + c.proficiency + c.mod(spellAbility!);
-  int? get spellAttack => spellAbility == null ? null : c.proficiency + c.mod(spellAbility!);
+  /// The caster a spell belongs to. Spells saved before this was recorded are
+  /// matched to the first casting class whose list has them.
+  String? casterOf(KnownSpell k) {
+    final list = casters;
+    if (k.casterId != null) return list.any((x) => x.id == k.casterId) ? k.casterId : null;
+    if (list.length == 1) return list.first.id;
+    final def = data.spellById(k.ref.id);
+    for (final x in list) {
+      if (def?.classes.any((n) => n.toLowerCase() == x.spellList.toLowerCase()) ?? false) return x.id;
+    }
+    return null;
+  }
 
-  List<int> get slots => spellSlots(casterLevel([for (final (def, cl) in casterClasses) (def.casterType, cl.level)]));
+  bool get isCaster => casters.isNotEmpty || c.spells.isNotEmpty;
+
+  /// The first casting class's ability, DC and attack (for compact views).
+  String? get spellAbility => casters.isEmpty ? null : casters.first.ability;
+  int? get spellSaveDc => casters.isEmpty ? null : casters.first.saveDc;
+  int? get spellAttack => casters.isEmpty ? null : casters.first.attack;
+
+  List<int> get slots => spellSlots(casterLevel([for (final k in casters) (k.def.type, k.level)]));
 
   (int, int) get pact {
     var lvl = 0;
-    for (final (def, cl) in casterClasses) {
-      if (def.casterType == 'pact') lvl += cl.level;
+    for (final k in casters) {
+      if (k.def.type == 'pact') lvl += k.level;
     }
     return pactSlots(lvl);
   }
