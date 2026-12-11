@@ -71,6 +71,14 @@ class AppState extends ChangeNotifier {
     return c;
   }
 
+  /// Adds a finished character, e.g. from the creation wizard.
+  void addCharacter(Character c) {
+    c.updatedAt = DateTime.now();
+    characters.insert(0, c);
+    storage.saveCharacter(c);
+    notifyListeners();
+  }
+
   /// Call after changing a character in place.
   void save(Character c) {
     c.updatedAt = DateTime.now();

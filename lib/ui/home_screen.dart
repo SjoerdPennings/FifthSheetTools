@@ -8,6 +8,7 @@ import '../models/character.dart';
 import 'sheet_screen.dart';
 import 'sources_screen.dart';
 import 'widgets.dart';
+import 'wizard_screen.dart';
 
 const characterTypes = XTypeGroup(label: 'Character sheet', extensions: [characterFileExtension, 'json']);
 
@@ -106,7 +107,7 @@ class HomeScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add),
         label: const Text('New character'),
-        onPressed: () => _open(context, state.createCharacter(), tab: 1),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WizardScreen())),
       ),
       body: chars.isEmpty
           ? Center(

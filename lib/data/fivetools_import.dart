@@ -81,6 +81,19 @@ const _featCategories = {
   'D': 'Dragonmark',
 };
 
+const _equipmentTypes = {
+  'toolArtisan': "Artisan's Tools of your choice",
+  'instrumentMusical': 'Musical Instrument of your choice',
+  'setGaming': 'Gaming Set of your choice',
+  'weaponSimple': 'Simple weapon of your choice',
+  'weaponSimpleMelee': 'Simple melee weapon of your choice',
+  'weaponMartial': 'Martial weapon of your choice',
+  'weaponMartialMelee': 'Martial melee weapon of your choice',
+  'focusSpellcastingArcane': 'Arcane Focus of your choice',
+  'focusSpellcastingDruidic': 'Druidic Focus of your choice',
+  'focusSpellcastingHoly': 'Holy Symbol of your choice',
+};
+
 String _id(String name, String source) => '${name.toLowerCase()}|${source.toLowerCase()}';
 
 String _str(Object? v) => v?.toString() ?? '';
@@ -475,7 +488,11 @@ class FiveToolsImporter {
             } else if (it['special'] != null) {
               names.add(_titleCase(_str(it['special'])));
             } else if (it['equipmentType'] != null) {
-              names.add(_titleCase(_str(it['equipmentType']).replaceAll(RegExp(r'([A-Z])'), r' $1')));
+              final t = _str(it['equipmentType']);
+              names.add(
+                _equipmentTypes[t] ??
+                    _titleCase(t.replaceAllMapped(RegExp(r'([A-Z])'), (m) => ' ${m[1]}').toLowerCase()),
+              );
             }
           }
         }

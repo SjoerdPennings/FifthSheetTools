@@ -289,6 +289,10 @@ void showDetails(BuildContext context, String title, String subtitle, String bod
   );
 }
 
+/// The default "2024 rules first" filter for a list of choices.
+(String, bool Function(T)) newestFilter<T extends Entry>(Compendium data) =>
+    ('Hide versions replaced by 2024 rules', (e) => !data.isSuperseded(e));
+
 /// Searchable list of compendium entries. Returns the chosen entry.
 Future<T?> pickEntry<T extends Entry>(
   BuildContext context, {
@@ -301,39 +305,84 @@ Future<T?> pickEntry<T extends Entry>(
 }) {
   // 2024 rules come first: entries replaced by a newer printing are hidden
   // unless the user turns this filter off.
-  if (data != null) {
-    filters = [('Hide versions replaced by 2024 rules', (e) => !data.isSuperseded(e)), ...filters];
-  }
+  if (data != null) filters = [newestFilter<T>(data), ...filters];
+  final wide = MediaQuery.sizeOf(context).width > 900 && details != null;
   return showDialog<T>(
     context: context,
-    builder: (ctx) =>
-        _EntryPicker<T>(title: title, entries: entries, subtitle: subtitle, details: details, filters: filters),
+    builder: (ctx) => Dialog(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: wide ? 1100 : 560, maxHeight: 760),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              Expanded(
+                child: EntryBrowser<T>(
+                  entries: entries,
+                  subtitle: subtitle,
+                  details: details,
+                  filters: filters,
+                  onPick: (e) => Navigator.pop(ctx, e),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }
 
-class _EntryPicker<T extends Entry> extends StatefulWidget {
-  final String title;
+/// Search box, filter chips and a list of entries, with a details pane on
+/// wide screens.
+///
+/// In a dialog ([inline] false) a first click previews an entry and a second
+/// click (or the button) chooses it. Inline, as in the creation wizard, a
+/// click chooses the entry right away and [selectedId] marks it.
+class EntryBrowser<T extends Entry> extends StatefulWidget {
   final List<T> entries;
   final String Function(T)? subtitle;
   final String Function(T)? details;
   final List<(String, bool Function(T))> filters;
-  const _EntryPicker({
+  final ValueChanged<T> onPick;
+  final bool inline;
+  final String? selectedId;
+  const EntryBrowser({
     super.key,
-    required this.title,
     required this.entries,
+    required this.onPick,
     this.subtitle,
     this.details,
     this.filters = const [],
+    this.inline = false,
+    this.selectedId,
   });
 
   @override
-  State<_EntryPicker<T>> createState() => _EntryPickerState<T>();
+  State<EntryBrowser<T>> createState() => _EntryBrowserState<T>();
 }
 
-class _EntryPickerState<T extends Entry> extends State<_EntryPicker<T>> {
+class _EntryBrowserState<T extends Entry> extends State<EntryBrowser<T>> {
   String _query = '';
   late final Set<int> _activeFilters = {for (var i = 0; i < widget.filters.length; i++) i};
   T? _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selectedId != null) {
+      for (final e in widget.entries) {
+        if (e.id == widget.selectedId) _preview = e;
+      }
+    }
+  }
 
   List<T> get _visible {
     final q = _query.toLowerCase();
@@ -346,121 +395,118 @@ class _EntryPickerState<T extends Entry> extends State<_EntryPicker<T>> {
     }).toList();
   }
 
+  String _sub(T e) => [widget.subtitle?.call(e) ?? '', e.source].where((s) => s.isNotEmpty).join(' · ');
+
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width > 900 && widget.details != null;
-    final list = _visible;
-    final listView = ListView.builder(
-      itemCount: list.length,
-      itemBuilder: (_, i) {
-        final e = list[i];
-        final sub = widget.subtitle?.call(e) ?? '';
-        return ListTile(
-          dense: true,
-          selected: identical(e, _preview),
-          title: Text(e.name),
-          subtitle: Text([sub, e.source].where((s) => s.isNotEmpty).join(' · ')),
-          trailing: widget.details != null && !wide
-              ? IconButton(
-                  icon: const Icon(Icons.info_outline),
-                  tooltip: 'Details',
-                  onPressed: () => showDetails(context, e.name, '$sub · ${e.source}', widget.details!(e)),
-                )
-              : null,
-          onTap: () {
-            if (wide && !identical(_preview, e)) {
-              setState(() => _preview = e);
-            } else {
-              Navigator.pop(context, e);
-            }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth > 760 && widget.details != null;
+        final list = _visible;
+        final listView = ListView.builder(
+          itemCount: list.length,
+          itemBuilder: (_, i) {
+            final e = list[i];
+            final selected = widget.inline ? e.id == widget.selectedId : identical(e, _preview);
+            return ListTile(
+              dense: true,
+              selected: selected,
+              leading: widget.inline ? Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off) : null,
+              title: Text(e.name),
+              subtitle: Text(_sub(e)),
+              trailing: widget.details != null && !wide
+                  ? IconButton(
+                      icon: const Icon(Icons.info_outline),
+                      tooltip: 'Details',
+                      onPressed: () => showDetails(context, e.name, _sub(e), widget.details!(e)),
+                    )
+                  : null,
+              onTap: () {
+                if (widget.inline) {
+                  setState(() => _preview = e);
+                  widget.onPick(e);
+                } else if (wide && !identical(_preview, e)) {
+                  setState(() => _preview = e);
+                } else {
+                  widget.onPick(e);
+                }
+              },
+            );
           },
-          onLongPress: () => Navigator.pop(context, e),
         );
-      },
-    );
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: wide ? 1100 : 560, maxHeight: 760),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              TextField(
-                autofocus: true,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search',
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: (v) => setState(() => _query = v),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              autofocus: !widget.inline,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search',
+                border: OutlineInputBorder(),
               ),
-              if (widget.filters.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Wrap(
-                    spacing: 8,
-                    children: [
-                      for (var i = 0; i < widget.filters.length; i++)
-                        FilterChip(
-                          label: Text(widget.filters[i].$1),
-                          selected: _activeFilters.contains(i),
-                          onSelected: (on) => setState(() => on ? _activeFilters.add(i) : _activeFilters.remove(i)),
-                        ),
-                    ],
-                  ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+            if (widget.filters.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    for (var i = 0; i < widget.filters.length; i++)
+                      FilterChip(
+                        label: Text(widget.filters[i].$1),
+                        selected: _activeFilters.contains(i),
+                        onSelected: (on) => setState(() => on ? _activeFilters.add(i) : _activeFilters.remove(i)),
+                      ),
+                  ],
                 ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: list.isEmpty
-                    ? const Center(child: Text('Nothing matches.'))
-                    : wide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(width: 380, child: listView),
-                          const VerticalDivider(),
-                          Expanded(
-                            child: _preview == null
-                                ? const Center(child: Text('Click an entry to read it, click again to choose it.'))
-                                : ListView(
-                                    padding: const EdgeInsets.all(8),
-                                    children: [
-                                      Text(_preview!.name, style: Theme.of(context).textTheme.titleLarge),
-                                      Text(
-                                        [
-                                          widget.subtitle?.call(_preview as T) ?? '',
-                                          _preview!.source,
-                                        ].where((s) => s.isNotEmpty).join(' · '),
-                                        style: Theme.of(context).textTheme.bodySmall,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      MarkdownText(widget.details!(_preview as T)),
+              ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: list.isEmpty
+                  ? const Center(child: Text('Nothing matches.'))
+                  : wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(width: 340, child: listView),
+                        const VerticalDivider(),
+                        Expanded(
+                          child: _preview == null
+                              ? Center(
+                                  child: Text(
+                                    widget.inline
+                                        ? 'Click an entry to choose it and read its details.'
+                                        : 'Click an entry to read it, click again to choose it.',
+                                  ),
+                                )
+                              : ListView(
+                                  padding: const EdgeInsets.all(8),
+                                  children: [
+                                    Text(_preview!.name, style: Theme.of(context).textTheme.titleLarge),
+                                    Text(_sub(_preview as T), style: Theme.of(context).textTheme.bodySmall),
+                                    const SizedBox(height: 12),
+                                    MarkdownText(widget.details!(_preview as T)),
+                                    if (!widget.inline) ...[
                                       const SizedBox(height: 12),
                                       Align(
                                         alignment: Alignment.centerRight,
                                         child: FilledButton(
-                                          onPressed: () => Navigator.pop(context, _preview),
+                                          onPressed: () => widget.onPick(_preview as T),
                                           child: Text('Choose ${_preview!.name}'),
                                         ),
                                       ),
                                     ],
-                                  ),
-                          ),
-                        ],
-                      )
-                    : listView,
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-              ),
-            ],
-          ),
-        ),
-      ),
+                                  ],
+                                ),
+                        ),
+                      ],
+                    )
+                  : listView,
+            ),
+          ],
+        );
+      },
     );
   }
 }
