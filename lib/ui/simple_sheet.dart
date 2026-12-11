@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/compendium.dart';
 import '../models/character.dart';
 import '../models/rules.dart';
 import 'describe.dart';
@@ -52,8 +53,8 @@ String firstSentence(String text, [int maxLength = 170]) {
   return s;
 }
 
-/// A one-page character sheet for people new to D&D: fewer numbers, each
-/// with a short explanation of what it is for and what to roll.
+/// A compact one-page character sheet for people new to D&D: only the
+/// essentials, phrased as what to roll. Explanations live in tooltips.
 class SimpleSheet extends StatelessWidget {
   final Character c;
   final CharacterStats s;
@@ -79,14 +80,6 @@ class SimpleSheet extends StatelessWidget {
           ...children,
         ],
       ),
-    ),
-  );
-
-  Widget _hint(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.only(top: 6),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
 
@@ -199,10 +192,12 @@ class SimpleSheet extends StatelessWidget {
           ),
         ],
       ),
-      _hint(context, 'Hit Points show how much harm you can take. At 0 you fall unconscious. Resting brings them back.'),
       if (c.currentHp == 0 && max > 0) ...[
         const Divider(height: 24),
-        Text('You are down! Each turn, roll a d20: 10 or more is a success, 9 or less a failure.', style: t.bodyMedium),
+        Tooltip(
+          message: 'Each turn roll a d20: 10 or more is a success. Three successes: stable. Three failures: dead.',
+          child: Text('Death saves', style: t.titleSmall),
+        ),
         Row(
           children: [
             const SizedBox(width: 90, child: Text('Successes')),
@@ -223,7 +218,6 @@ class SimpleSheet extends StatelessWidget {
               ),
           ],
         ),
-        _hint(context, 'Three successes and you stabilise. Three failures and your character dies.'),
       ],
     ]);
   }
@@ -232,15 +226,17 @@ class SimpleSheet extends StatelessWidget {
 
   Widget _stat(BuildContext context, String value, String label, String help) {
     final t = Theme.of(context).textTheme;
-    return SizedBox(
-      width: 200,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: t.headlineMedium),
-          Text(label, style: t.titleSmall),
-          Text(help, style: t.bodySmall),
-        ],
+    return Tooltip(
+      message: help,
+      child: SizedBox(
+        width: 110,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: t.headlineMedium),
+            Text(label, style: t.titleSmall),
+          ],
+        ),
       ),
     );
   }
@@ -267,7 +263,10 @@ class SimpleSheet extends StatelessWidget {
           child: Text.rich(
             TextSpan(
               children: [
-                TextSpan(text: '${a.name}: ', style: const TextStyle(fontWeight: FontWeight.bold)),
+                TextSpan(
+                  text: '${a.name}: ',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 TextSpan(text: 'roll d20 ${a.toHit} to hit. '),
                 if (a.damage.isNotEmpty) TextSpan(text: 'On a hit, deal ${a.damage} damage.'),
               ],
@@ -279,16 +278,19 @@ class SimpleSheet extends StatelessWidget {
         child: Text.rich(
           TextSpan(
             children: [
-              const TextSpan(text: 'Unarmed Strike: ', style: TextStyle(fontWeight: FontWeight.bold)),
+              const TextSpan(
+                text: 'Unarmed Strike: ',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               TextSpan(
-                text: 'roll d20 ${signed(str + c.proficiency)} to hit. On a hit, deal ${1 + str < 1 ? 1 : 1 + str} '
+                text:
+                    'roll d20 ${signed(str + c.proficiency)} to hit. On a hit, deal ${1 + str < 1 ? 1 : 1 + str} '
                     'Bludgeoning damage.',
               ),
             ],
           ),
         ),
       ),
-      _hint(context, 'If your roll plus the bonus equals or beats the target\'s Armor Class, you hit.'),
     ]);
   }
 
@@ -298,11 +300,6 @@ class SimpleSheet extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return _card(context, 'Your abilities', Icons.fitness_center_outlined, [
-      Text(
-        'For most things you try, the DM asks for a check: roll a d20 and add the number for that ability.',
-        style: t.bodyMedium,
-      ),
-      const SizedBox(height: 12),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -319,20 +316,22 @@ class SimpleSheet extends StatelessWidget {
                     '${s.saveProficiencies.contains(a) ? ' (you are trained in this save)' : ''}\n\n'
                     '${_abilityHelp[a]}.',
               ),
-              child: Container(
-                width: 150,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(abilityNames[a]!, style: t.titleSmall),
-                    Text(signed(c.mod(a)), style: t.headlineMedium),
-                    Text(_abilityHelp[a]!, style: t.bodySmall, maxLines: 2),
-                  ],
+              child: Tooltip(
+                message: _abilityHelp[a]!,
+                child: Container(
+                  width: 110,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(abilityNames[a]!, style: t.titleSmall),
+                      Text(signed(c.mod(a)), style: t.headlineMedium),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -355,15 +354,17 @@ class SimpleSheet extends StatelessWidget {
             child: Text('d20 ${signed(s.skill(sk))}', style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: titleCase(sk) + (c.expertise.contains(sk) ? ' (expert)' : ''),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  TextSpan(text: ': ${_skillHelp[sk]}'),
-                ],
+            child: Tooltip(
+              message: _skillHelp[sk]!,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: titleCase(sk) + (c.expertise.contains(sk) ? ' (expert)' : ''),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -372,7 +373,6 @@ class SimpleSheet extends StatelessWidget {
     );
     return _card(context, 'What you\'re good at', Icons.psychology_outlined, [
       if (trained.isEmpty) const Text('You have no trained skills yet.') else for (final sk in trained) row(sk),
-      _hint(context, 'When the DM asks for a check with one of these skills, roll a d20 and add the number.'),
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
         title: const Text('All other skills'),
@@ -410,11 +410,7 @@ class SimpleSheet extends StatelessWidget {
 
     return _card(context, 'Magic', Icons.auto_awesome_outlined, [
       if (s.spellAbility != null)
-        Text(
-          'Spell attacks: roll d20 ${signed(s.spellAttack!)}. '
-          'When a spell makes someone resist, they must roll ${s.spellSaveDc} or higher.',
-          style: t.bodyMedium,
-        ),
+        Text('Spell attack d20 ${signed(s.spellAttack!)} · Save DC ${s.spellSaveDc}', style: t.titleSmall),
       const SizedBox(height: 8),
       for (var lvl = 1; lvl <= 9; lvl++)
         if (slots[lvl - 1] > 0)
@@ -431,11 +427,6 @@ class SimpleSheet extends StatelessWidget {
             pips(pactCount, c.slotsUsed[9], (v) => c.slotsUsed[9] = v),
           ],
         ),
-      _hint(
-        context,
-        'Casting a spell of level 1 or higher uses a slot. Tap a dot to mark it used. Cantrips are free. '
-        'Slots come back when you rest.',
-      ),
       const Divider(height: 24),
       if (ready.isEmpty) const Text('No spells ready. Add them on the Spells tab of the full layout.'),
       for (final k in ready)
@@ -446,17 +437,102 @@ class SimpleSheet extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: CircleAvatar(child: Text(k.level == 0 ? '∞' : '${k.level}')),
               title: Text(k.ref.name),
+              dense: true,
               subtitle: Text(
                 def == null
                     ? 'Not in your game data'
-                    : '${def.castingTime} · ${def.range}${def.concentration ? ' · needs concentration' : ''}\n'
-                          '${firstSentence(def.text)}',
+                    : '${def.castingTime} · ${def.range}${def.concentration ? ' · concentration' : ''}',
               ),
-              isThreeLine: def != null,
               onTap: def == null ? null : () => showDetails(context, def.name, spellLine(def), describeSpell(def)),
             );
           },
         ),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- Inventory
+
+  Widget _inventory(BuildContext context) {
+    final data = AppScope.of(context).data;
+    final t = Theme.of(context).textTheme;
+    return _card(context, 'Inventory', Icons.backpack_outlined, [
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final coin in const ['pp', 'gp', 'ep', 'sp', 'cp'])
+            if ((c.currency[coin] ?? 0) > 0 || coin == 'gp')
+              ActionChip(
+                avatar: const Icon(Icons.paid_outlined, size: 18),
+                label: Text('${c.currency[coin] ?? 0} ${coin.toUpperCase()}'),
+                tooltip: 'Change ${coin.toUpperCase()}',
+                onPressed: () async {
+                  final v = await askNumber(context, c.currency[coin] ?? 0, title: '${coin.toUpperCase()} carried');
+                  if (v != null) edit(() => c.currency[coin] = v < 0 ? 0 : v);
+                },
+              ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      if (c.inventory.isEmpty) Text('Nothing carried yet.', style: t.bodyMedium),
+      for (final item in c.inventory)
+        Builder(
+          builder: (context) {
+            final def = data.itemById(item.ref?.id);
+            final equippable = def?.armor != null || def?.weapon != null;
+            return ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              leading: equippable
+                  ? Checkbox(value: item.equipped, onChanged: (v) => edit(() => item.equipped = v == true))
+                  : const SizedBox(width: 40, child: Icon(Icons.inventory_2_outlined, size: 20)),
+              title: Text(item.quantity > 1 ? '${item.name} ×${item.quantity}' : item.name),
+              subtitle: item.equipped ? const Text('Equipped') : null,
+              onTap: def == null ? null : () => showDetails(context, def.name, itemLine(def), describeItem(def)),
+              trailing: PopupMenuButton<String>(
+                tooltip: 'More',
+                onSelected: (v) => edit(() {
+                  switch (v) {
+                    case 'more':
+                      item.quantity++;
+                    case 'less':
+                      if (item.quantity > 1) {
+                        item.quantity--;
+                      } else {
+                        c.inventory.remove(item);
+                      }
+                    case 'remove':
+                      c.inventory.remove(item);
+                  }
+                }),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'more', child: Text('One more')),
+                  PopupMenuItem(value: 'less', child: Text('One less')),
+                  PopupMenuItem(value: 'remove', child: Text('Remove')),
+                ],
+              ),
+            );
+          },
+        ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Add an item'),
+          onPressed: () async {
+            final pick = await pickEntry<ItemDef>(
+              context,
+              data: data,
+              title: 'Item',
+              entries: data.items,
+              subtitle: itemLine,
+              details: describeItem,
+            );
+            if (pick != null) edit(() => c.inventory.add(InventoryItem(name: pick.name, ref: pick.ref)));
+          },
+        ),
+      ),
     ]);
   }
 
@@ -469,7 +545,6 @@ class SimpleSheet extends StatelessWidget {
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: Text(f.name),
-          subtitle: Text(firstSentence(f.text.isEmpty ? f.origin : f.text)),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           childrenPadding: const EdgeInsets.only(bottom: 12),
           children: [MarkdownText(f.text.isEmpty ? 'No description available.' : f.text)],
@@ -519,6 +594,7 @@ class SimpleSheet extends StatelessWidget {
                 _abilities(context),
                 _skills(context),
                 if (s.isCaster) _spells(context),
+                _inventory(context),
                 _features(context),
                 _howTo(context),
               ],

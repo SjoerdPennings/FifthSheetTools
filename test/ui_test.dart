@@ -75,13 +75,13 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('Health'), findsOneWidget);
-      expect(find.textContaining('You are down!'), findsOneWidget);
-      for (final title in ['In a fight', 'Your abilities', "What you're good at", 'Magic', 'Special abilities', 'How rolling works']) {
+      expect(find.text('Death saves'), findsOneWidget);
+      for (final title in ['In a fight', 'Your abilities', "What you're good at", 'Magic', 'Inventory', 'Dagger', 'Special abilities', 'How rolling works']) {
         await tester.scrollUntilVisible(find.text(title), 300, scrollable: find.byType(Scrollable).first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: title);
       }
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.descendant(of: find.byType(AppBar), matching: find.byType(PopupMenuButton<String>)));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Switch to the full layout'));
       await tester.pumpAndSettle();
