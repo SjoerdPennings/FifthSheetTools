@@ -8,6 +8,32 @@ import 'describe.dart';
 import 'sheet_screen.dart';
 import 'widgets.dart';
 
+/// Swaps the background, moving its skills and Origin feat along with it.
+void applyBackground(Character c, Compendium data, BackgroundDef? old, BackgroundDef next) {
+  if (old != null) {
+    for (final sk in old.skills) {
+      c.skillProficiencies.remove(sk);
+      c.expertise.remove(sk);
+    }
+    final oldFeat = data.featByName(old.feat);
+    if (oldFeat != null) c.feats.remove(oldFeat.ref);
+  }
+  c.background = next.ref;
+  for (final sk in next.skills) {
+    if (!c.skillProficiencies.contains(sk)) c.skillProficiencies.add(sk);
+  }
+  final feat = data.featByName(next.feat);
+  if (feat != null && !c.feats.contains(feat.ref)) {
+    c.feats.add(Ref(id: feat.id, name: next.feat, source: feat.source));
+  }
+  c.backgroundBonus = {};
+  if (next.abilities.length >= 2) {
+    c.backgroundBonus[next.abilities[0]] = 2;
+    c.backgroundBonus[next.abilities[1]] = 1;
+  }
+  if (c.toolProficiencies.isEmpty && next.tools.isNotEmpty) c.toolProficiencies = next.tools;
+}
+
 class BuildTab extends StatelessWidget {
   final Character c;
   final CharacterStats s;
@@ -82,7 +108,7 @@ class BuildTab extends StatelessWidget {
                 subtitle: (e) => e.feat,
                 details: describeBackground,
               );
-              if (pick != null) edit(() => _applyBackground(data, bg, pick));
+              if (pick != null) edit(() => applyBackground(c, data, bg, pick));
             },
             onInfo: bg == null ? null : () => showDetails(context, bg.name, bg.source, describeBackground(bg)),
           ),
@@ -134,32 +160,6 @@ class BuildTab extends StatelessWidget {
     final values = _bgAbilities(bg).map((a) => c.backgroundBonus[a] ?? 0).toList();
     if (values.where((v) => v > 0).length > 3) return false;
     return values.fold(0, (a, b) => a + b) == 3 && values.every((v) => v <= 2);
-  }
-
-  /// Swaps the background, moving its skills and Origin feat along with it.
-  void _applyBackground(Compendium data, BackgroundDef? old, BackgroundDef next) {
-    if (old != null) {
-      for (final sk in old.skills) {
-        c.skillProficiencies.remove(sk);
-        c.expertise.remove(sk);
-      }
-      final oldFeat = data.featByName(old.feat);
-      if (oldFeat != null) c.feats.remove(oldFeat.ref);
-    }
-    c.background = next.ref;
-    for (final sk in next.skills) {
-      if (!c.skillProficiencies.contains(sk)) c.skillProficiencies.add(sk);
-    }
-    final feat = data.featByName(next.feat);
-    if (feat != null && !c.feats.contains(feat.ref)) {
-      c.feats.add(Ref(id: feat.id, name: next.feat, source: feat.source));
-    }
-    c.backgroundBonus = {};
-    if (next.abilities.length >= 2) {
-      c.backgroundBonus[next.abilities[0]] = 2;
-      c.backgroundBonus[next.abilities[1]] = 1;
-    }
-    if (c.toolProficiencies.isEmpty && next.tools.isNotEmpty) c.toolProficiencies = next.tools;
   }
 
   // ---------------- Classes ----------------
