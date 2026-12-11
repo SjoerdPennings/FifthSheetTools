@@ -203,7 +203,7 @@ class BuildTab extends StatelessWidget {
                   filters: data.classFilters,
                   subtitle: (e) => [
                     'd${e.hitDie} · ${e.primaryAbility}',
-                    if (e.reskinOf.isNotEmpty) 'reskin of ${e.reskinOf.split('|').first}',
+                    if (e.reskinOf.isNotEmpty) 'variant of ${e.reskinOf.split('|').first}',
                     if (data.isSidekick(e)) 'sidekick',
                   ].join(' · '),
                   details: describeClass,
