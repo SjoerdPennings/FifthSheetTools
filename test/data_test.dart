@@ -172,4 +172,26 @@ void main() {
     expect(importer.metaNames['MyBrew'], 'My Partnered Book');
     expect(sourceKind('MyBrew', importer.metaPartnered), SourceKind.partnered);
   });
+
+  test('2024 versions replace 2014 and SRD entries in choices', () {
+    final importer = FiveToolsImporter()
+      ..addFile('feats.json', {
+        'feat': [
+          {'name': 'Alert', 'source': 'PHB', 'reprintedAs': ['Alert|XPHB'], 'entries': ['Old.']},
+          {'name': 'Alert', 'source': 'XPHB', 'entries': ['New.']},
+          {'name': 'Grappler', 'source': 'XPHB', 'entries': ['New.']},
+          {'name': 'Elven Accuracy', 'source': 'XGE', 'entries': ['Still fine.']},
+        ],
+      });
+    final pack = importer.build(id: 'x', name: 'x');
+    expect(pack.superseded, {'alert|phb'});
+    final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
+    final data = Compendium([srd, SourcePack.fromJson(pack.toJson())]);
+    bool hidden(String id) => data.isSuperseded(data.featById(id)!);
+    expect(hidden('alert|phb'), isTrue);
+    expect(hidden('alert|xphb'), isFalse);
+    expect(hidden('elven accuracy|xge'), isFalse);
+    expect(hidden('grappler|srd5.2'), isTrue); // XPHB has the full version
+    expect(data.featByName('Alert')!.source, 'XPHB');
+  });
 }

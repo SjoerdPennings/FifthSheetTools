@@ -297,7 +297,13 @@ Future<T?> pickEntry<T extends Entry>(
   String Function(T)? subtitle,
   String Function(T)? details,
   List<(String, bool Function(T))> filters = const [],
+  Compendium? data,
 }) {
+  // 2024 rules come first: entries replaced by a newer printing are hidden
+  // unless the user turns this filter off.
+  if (data != null) {
+    filters = [('Hide versions replaced by 2024 rules', (e) => !data.isSuperseded(e)), ...filters];
+  }
   return showDialog<T>(
     context: context,
     builder: (ctx) =>

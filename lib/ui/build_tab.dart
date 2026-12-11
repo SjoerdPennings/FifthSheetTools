@@ -54,6 +54,7 @@ class BuildTab extends StatelessWidget {
             onPick: () async {
               final pick = await pickEntry<SpeciesDef>(
                 context,
+                data: data,
                 title: 'Species',
                 entries: data.species,
                 subtitle: (e) => e.size,
@@ -75,6 +76,7 @@ class BuildTab extends StatelessWidget {
             onPick: () async {
               final pick = await pickEntry<BackgroundDef>(
                 context,
+                data: data,
                 title: 'Background',
                 entries: data.backgrounds,
                 subtitle: (e) => e.feat,
@@ -84,14 +86,18 @@ class BuildTab extends StatelessWidget {
             },
             onInfo: bg == null ? null : () => showDetails(context, bg.name, bg.source, describeBackground(bg)),
           ),
-          if (bg != null && bg.abilities.isNotEmpty) ...[
+          if (bg != null) ...[
             const SizedBox(height: 8),
             Text(
-              'Ability score increases: +2 and +1, or +1 to all three.',
+              bg.abilities.isEmpty
+                  ? 'This background is from an older book and does not list ability scores. Under the 2024 rules '
+                        'your ability score increases come from your background, so choose +2 and +1, or +1 to three '
+                        'abilities. Species ability score increases from older books are not used.'
+                  : 'Ability score increases: +2 and +1, or +1 to all three.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
-            for (final a in bg.abilities)
+            for (final a in _bgAbilities(bg))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
@@ -121,8 +127,12 @@ class BuildTab extends StatelessWidget {
     );
   }
 
+  /// Backgrounds from 2014 books name no abilities; any ability can be chosen.
+  static List<String> _bgAbilities(BackgroundDef bg) => bg.abilities.isEmpty ? abilities : bg.abilities;
+
   bool _validBonus(BackgroundDef bg) {
-    final values = bg.abilities.map((a) => c.backgroundBonus[a] ?? 0).toList();
+    final values = _bgAbilities(bg).map((a) => c.backgroundBonus[a] ?? 0).toList();
+    if (values.where((v) => v > 0).length > 3) return false;
     return values.fold(0, (a, b) => a + b) == 3 && values.every((v) => v <= 2);
   }
 
@@ -188,6 +198,7 @@ class BuildTab extends StatelessWidget {
                 final taken = c.classes.map((e) => e.ref.id).toSet();
                 final pick = await pickEntry<ClassDef>(
                   context,
+                  data: data,
                   title: 'Class',
                   entries: data.classes.where((e) => !taken.contains(e.id)).toList(),
                   subtitle: (e) => 'd${e.hitDie} · ${e.primaryAbility}',
@@ -274,6 +285,7 @@ class BuildTab extends StatelessWidget {
                 onTap: () async {
                   final pick = await pickEntry<SubclassDef>(
                     context,
+                    data: data,
                     title: '${cl.ref.name} subclass',
                     entries: subs,
                     details: describeSubclass,
@@ -423,6 +435,7 @@ class BuildTab extends StatelessWidget {
               onPressed: () async {
                 final pick = await pickEntry<FeatDef>(
                   context,
+                  data: data,
                   title: 'Feat',
                   entries: data.feats,
                   subtitle: (e) => e.category,

@@ -523,6 +523,11 @@ class SourcePack {
   /// Sources the data itself marks as partnered (third-party) content.
   final Set<String> partnered;
 
+  /// Ids of entries replaced by a newer printing (e.g. a 2014 spell that has
+  /// a 2024 version). They still work for existing characters but are hidden
+  /// from choices by default.
+  final Set<String> superseded;
+
   SourcePack({
     required this.info,
     this.classes = const [],
@@ -534,6 +539,7 @@ class SourcePack {
     this.path,
     this.bookNames = const {},
     this.partnered = const {},
+    this.superseded = const {},
   });
 
   int get entryCount =>
@@ -566,6 +572,7 @@ class SourcePack {
       path: path,
       bookNames: ((j['bookNames'] as Map?) ?? {}).map((k, v) => MapEntry(k.toString(), v.toString())),
       partnered: {...((j['partnered'] as List?) ?? []).map((e) => e.toString())},
+      superseded: {...((j['superseded'] as List?) ?? []).map((e) => e.toString())},
     );
   }
 
@@ -601,6 +608,10 @@ class SourcePack {
       items: items.where(k).toList(),
       bookNames: {for (final s in keep) s: bookNames[s] ?? s},
       partnered: partnered.intersection(keep),
+      superseded: {
+        for (final id in superseded)
+          if (keep.any((s) => id.endsWith('|${s.toLowerCase()}'))) id,
+      },
     );
   }
 
@@ -635,6 +646,7 @@ class SourcePack {
     'items': items.map((e) => e.toJson()).toList(),
     if (bookNames.isNotEmpty) 'bookNames': bookNames,
     if (partnered.isNotEmpty) 'partnered': partnered.toList(),
+    if (superseded.isNotEmpty) 'superseded': superseded.toList(),
   };
 }
 
@@ -650,6 +662,7 @@ class Compendium {
 
   Compendium(this.packs) {
     for (final p in packs) {
+      _superseded.addAll(p.superseded);
       for (final e in p.classes) {
         final existing = _classes[e.id];
         if (existing != null) {
@@ -690,9 +703,41 @@ class Compendium {
       final merged = {...s.classes, ...names}.toList()..sort();
       _spells[id] = SpellDef.fromJson(s.toJson()..['classes'] = merged);
     });
+    // The SRD 5.2 is a subset of the 2024 core books, so when those are
+    // imported their fuller entries replace the SRD's in choices. Same-named
+    // entries from the 2014 core books are replaced too, which also covers
+    // imports made before reprint links were recorded.
+    for (final list in <Iterable<Entry>>[
+      _classes.values,
+      [for (final c in _classes.values) ...c.subclasses],
+      _species.values,
+      _backgrounds.values,
+      _feats.values,
+      _spells.values,
+      _items.values,
+    ]) {
+      final core = {
+        for (final e in list)
+          if (_core2024.contains(e.source)) e.name.toLowerCase(),
+      };
+      for (final e in list) {
+        if ((e.source == 'SRD5.2' || _core2014.contains(e.source)) && core.contains(e.name.toLowerCase())) {
+          _superseded.add(e.id);
+        }
+      }
+    }
   }
 
+  static const _core2024 = {'XPHB', 'XDMG', 'XMM'};
+  static const _core2014 = {'PHB', 'DMG', 'MM'};
+
   final Map<String, Set<String>> _spellClassLists = {};
+  final Set<String> _superseded = {};
+
+  /// True when a newer printing of this entry exists (a 2014 entry with a
+  /// 2024 version, or an SRD entry also in the imported 2024 core books).
+  /// Following the 2024 rules, the newer version is the one offered.
+  bool isSuperseded(Entry e) => _superseded.contains(e.id);
 
   static List<T> _sorted<T extends Entry>(Iterable<T> v) =>
       v.toList()
@@ -740,9 +785,12 @@ class Compendium {
   /// Finds a feat by its display name, e.g. "Magic Initiate (Cleric)" -> Magic Initiate.
   FeatDef? featByName(String name) {
     final base = name.split('(').first.trim().toLowerCase();
+    FeatDef? fallback;
     for (final f in feats) {
-      if (f.name.toLowerCase() == base) return f;
+      if (f.name.toLowerCase() != base) continue;
+      if (!isSuperseded(f)) return f;
+      fallback ??= f;
     }
-    return null;
+    return fallback;
   }
 }

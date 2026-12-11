@@ -158,6 +158,7 @@ class InventoryTab extends StatelessWidget {
                 onPressed: () async {
                   final pick = await pickEntry<ItemDef>(
                     context,
+                    data: data,
                     title: 'Item',
                     entries: data.items,
                     subtitle: itemLine,
@@ -336,6 +337,7 @@ class SpellsTab extends StatelessWidget {
                 final have = c.spells.map((e) => e.ref.id).toSet();
                 final pick = await pickEntry<SpellDef>(
                   context,
+                  data: data,
                   title: 'Spell',
                   entries: data.spells.where((e) => !have.contains(e.id)).toList()
                     ..sort((a, b) => a.level != b.level ? a.level.compareTo(b.level) : a.name.compareTo(b.name)),
