@@ -79,6 +79,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Swaps in an edited copy of a character (same id), e.g. after levelling up.
+  void replaceCharacter(Character c) {
+    final i = characters.indexWhere((x) => x.id == c.id);
+    if (i < 0) return;
+    c.updatedAt = DateTime.now();
+    characters[i] = c;
+    storage.saveCharacter(c);
+    notifyListeners();
+  }
+
   /// Call after changing a character in place.
   void save(Character c) {
     c.updatedAt = DateTime.now();

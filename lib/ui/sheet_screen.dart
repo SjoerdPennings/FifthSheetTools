@@ -5,6 +5,8 @@ import '../models/character.dart';
 import '../models/rules.dart';
 import 'build_tab.dart';
 import 'home_screen.dart' show exportCharacter;
+import 'level_up_screen.dart';
+import 'rest_dialogs.dart';
 import 'sheet_tabs.dart';
 import 'widgets.dart';
 
@@ -59,28 +61,34 @@ class SheetScreen extends StatefulWidget {
 class _SheetScreenState extends State<SheetScreen> {
   static const _tabs = ['Sheet', 'Build', 'Features', 'Inventory', 'Spells', 'Notes'];
 
-  void _rest(Character c, CharacterStats s, bool long) {
-    final state = AppScope.of(context);
-    if (long) {
-      c.currentHp = s.maxHp;
-      c.tempHp = 0;
-      c.deathSuccesses = 0;
-      c.deathFailures = 0;
-      c.hitDiceUsed = (c.hitDiceUsed - (c.totalLevel / 2).ceil()).clamp(0, 999);
-      c.slotsUsed = List.filled(10, 0);
-    } else {
-      c.slotsUsed[9] = 0;
-    }
-    state.save(c);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          long
-              ? 'Long rest: Hit Points, spell slots and half your Hit Dice restored.'
-              : 'Short rest: Pact Magic slots restored. Spend Hit Dice on the Sheet tab.',
-        ),
+  /// Level up and rests sit in the toolbar: labelled on wide screens,
+  /// icons with tooltips on narrow ones.
+  List<Widget> _actions(BuildContext context, Character c, CharacterStats s) {
+    final wide = MediaQuery.sizeOf(context).width > 760;
+    final items = [
+      (
+        Icons.upgrade,
+        c.classes.isEmpty ? 'Level up' : 'Level up to ${c.totalLevel + 1}',
+        c.totalLevel >= 20 || c.classes.isEmpty
+            ? null
+            : () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LevelUpScreen(characterId: c.id))),
       ),
-    );
+      (Icons.free_breakfast_outlined, 'Short rest', () => shortRest(context, c, s)),
+      (Icons.bedtime_outlined, 'Long rest', () => longRest(context, c, s)),
+    ];
+    return [
+      for (final (icon, label, onTap) in items)
+        if (wide)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: icon == Icons.upgrade
+                ? FilledButton.tonalIcon(onPressed: onTap, icon: Icon(icon), label: Text(label))
+                : OutlinedButton.icon(onPressed: onTap, icon: Icon(icon), label: Text(label)),
+          )
+        else
+          IconButton(tooltip: label, icon: Icon(icon), onPressed: onTap),
+    ];
   }
 
   @override
@@ -113,22 +121,12 @@ class _SheetScreenState extends State<SheetScreen> {
             ],
           ),
           actions: [
+            ..._actions(context, c, s),
             PopupMenuButton<String>(
               onSelected: (v) {
-                switch (v) {
-                  case 'short':
-                    _rest(c, s, false);
-                  case 'long':
-                    _rest(c, s, true);
-                  case 'export':
-                    exportCharacter(context, c);
-                }
+                if (v == 'export') exportCharacter(context, c);
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'short', child: Text('Short rest')),
-                PopupMenuItem(value: 'long', child: Text('Long rest')),
-                PopupMenuItem(value: 'export', child: Text('Export to file…')),
-              ],
+              itemBuilder: (_) => const [PopupMenuItem(value: 'export', child: Text('Export to file…'))],
             ),
           ],
           bottom: TabBar(
