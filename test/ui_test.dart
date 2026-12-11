@@ -6,6 +6,7 @@ import 'package:dnd_sheet/data/compendium.dart';
 import 'package:dnd_sheet/data/storage.dart';
 import 'package:dnd_sheet/models/character.dart';
 import 'package:dnd_sheet/ui/home_screen.dart';
+import 'package:dnd_sheet/ui/sheet_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,6 +59,34 @@ void main() {
       await tester.tap(find.byTooltip('Game data'));
       await tester.pumpAndSettle();
       expect(find.textContaining('System Reference Document'), findsWidgets);
+    });
+  }
+
+  for (final size in const [Size(1400, 900), Size(420, 860)]) {
+    testWidgets('simple layout renders at ${size.width.toInt()} wide and can switch back', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final state = makeState()..settings['simpleLayout'] = true;
+      final c = state.characters.single..currentHp = 0;
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => AppScope(state: state, child: child!),
+        home: SheetScreen(characterId: c.id),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Health'), findsOneWidget);
+      expect(find.textContaining('You are down!'), findsOneWidget);
+      for (final title in ['In a fight', 'Your abilities', "What you're good at", 'Magic', 'Special abilities', 'How rolling works']) {
+        await tester.scrollUntilVisible(find.text(title), 300, scrollable: find.byType(Scrollable).first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: title);
+      }
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Switch to the full layout'));
+      await tester.pumpAndSettle();
+      expect(state.simpleLayout, isFalse);
+      expect(find.widgetWithText(Tab, 'Build'), findsOneWidget);
     });
   }
 }

@@ -7,6 +7,7 @@ import 'build_tab.dart';
 import 'home_screen.dart' show exportCharacter;
 import 'level_up_screen.dart';
 import 'rest_dialogs.dart';
+import 'simple_sheet.dart';
 import 'sheet_tabs.dart';
 import 'widgets.dart';
 
@@ -52,7 +53,11 @@ class ResponsiveColumns extends StatelessWidget {
 class SheetScreen extends StatefulWidget {
   final String characterId;
   final int initialTab;
-  const SheetScreen({super.key, required this.characterId, this.initialTab = 0});
+
+  /// Show the full tabbed sheet even when the simple layout is chosen
+  /// (used for "Change choices" from the simple sheet).
+  final bool forceFull;
+  const SheetScreen({super.key, required this.characterId, this.initialTab = 0, this.forceFull = false});
 
   @override
   State<SheetScreen> createState() => _SheetScreenState();
@@ -107,28 +112,51 @@ class _SheetScreenState extends State<SheetScreen> {
       state.save(c);
     }
 
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(c.name.isEmpty ? 'Unnamed' : c.name),
+        if (c.summary.isNotEmpty)
+          Text(c.summary, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis),
+      ],
+    );
+    final simple = state.simpleLayout && !widget.forceFull;
+    final menu = PopupMenuButton<String>(
+      onSelected: (v) {
+        if (v == 'export') exportCharacter(context, c);
+        if (v == 'layout') state.setSimpleLayout(!state.simpleLayout);
+      },
+      itemBuilder: (_) => [
+        if (!widget.forceFull)
+          PopupMenuItem(
+            value: 'layout',
+            child: Text(simple ? 'Switch to the full layout' : 'Switch to the simple layout'),
+          ),
+        const PopupMenuItem(value: 'export', child: Text('Export to file…')),
+      ],
+    );
+
+    if (simple) {
+      return Scaffold(
+        appBar: AppBar(title: title, actions: [..._actions(context, c, s), menu]),
+        body: SimpleSheet(
+          c: c,
+          s: s,
+          edit: edit,
+          onEditChoices: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => SheetScreen(characterId: c.id, initialTab: 1, forceFull: true)),
+          ),
+        ),
+      );
+    }
+
     return DefaultTabController(
       length: _tabs.length,
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(c.name.isEmpty ? 'Unnamed' : c.name),
-              if (c.summary.isNotEmpty)
-                Text(c.summary, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis),
-            ],
-          ),
-          actions: [
-            ..._actions(context, c, s),
-            PopupMenuButton<String>(
-              onSelected: (v) {
-                if (v == 'export') exportCharacter(context, c);
-              },
-              itemBuilder: (_) => const [PopupMenuItem(value: 'export', child: Text('Export to file…'))],
-            ),
-          ],
+          title: title,
+          actions: [..._actions(context, c, s), menu],
           bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,

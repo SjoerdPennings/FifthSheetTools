@@ -64,6 +64,37 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _chooseLayout(BuildContext context) async {
+    final state = AppScope.of(context);
+    final simple = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Character sheet layout'),
+        children: [
+          RadioGroup<bool>(
+            groupValue: state.simpleLayout,
+            onChanged: (v) => Navigator.pop(ctx, v),
+            child: const Column(
+              children: [
+                RadioListTile<bool>(
+                  value: true,
+                  title: Text('Simple'),
+                  subtitle: Text('One page with the essentials and plain explanations. Good if you are new to D&D.'),
+                ),
+                RadioListTile<bool>(
+                  value: false,
+                  title: Text('Full'),
+                  subtitle: Text('Every number and option, organised in tabs.'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (simple != null) state.setSimpleLayout(simple);
+  }
+
   void _about(BuildContext context) {
     final srd = AppScope.of(context).srd.info;
     showAboutDialog(
@@ -100,6 +131,11 @@ class HomeScreen extends StatelessWidget {
             tooltip: 'Game data',
             icon: const Icon(Icons.menu_book_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen())),
+          ),
+          IconButton(
+            tooltip: state.simpleLayout ? 'Sheets use the simple layout' : 'Sheets use the full layout',
+            icon: Icon(state.simpleLayout ? Icons.view_agenda_outlined : Icons.dashboard_outlined),
+            onPressed: () => _chooseLayout(context),
           ),
           IconButton(tooltip: 'About', icon: const Icon(Icons.info_outline), onPressed: () => _about(context)),
         ],
