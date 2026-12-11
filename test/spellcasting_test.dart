@@ -14,7 +14,8 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
   final data = Compendium([srd]);
-  ClassLevel cls(String name, int level) => ClassLevel(ref: data.classes.firstWhere((c) => c.name == name).ref, level: level);
+  ClassLevel cls(String name, int level) =>
+      ClassLevel(ref: data.classes.firstWhere((c) => c.name == name).ref, level: level);
 
   test('2024 multiclass slots: half casters round up, third casters round down', () {
     expect(casterLevel([('half', 3), ('full', 3)]), 5);
@@ -60,7 +61,11 @@ void main() {
             'preparedSpellsChange': 'restLong',
             'cantripProgression': [3, 3, 3, 4],
           },
-          {'name': 'Fighter', 'source': 'XPHB', 'hd': {'faces': 10}},
+          {
+            'name': 'Fighter',
+            'source': 'XPHB',
+            'hd': {'faces': 10},
+          },
         ],
         'subclass': [
           {
@@ -79,18 +84,28 @@ void main() {
       });
     final d = Compendium([SourcePack.fromJson(importer.build(id: 'x', name: 'x').toJson())]);
     final cleric = CharacterStats(
-      Character(id: 'c', classes: [ClassLevel(ref: d.classById('cleric|phb')!.ref, level: 3)], baseScores: {'wis': 16}),
+      Character(
+        id: 'c',
+        classes: [ClassLevel(ref: d.classById('cleric|phb')!.ref, level: 3)],
+        baseScores: {'wis': 16},
+      ),
       d,
     ).casters.single;
     expect(cleric.preparedMax, 6); // 3 + Wis 3
     final fighter = d.classById('fighter|xphb')!;
     final ek = d.subclassesFor(fighter.id).single;
     final stats = CharacterStats(
-      Character(id: 'f', classes: [ClassLevel(ref: fighter.ref, level: 4, subclass: ek.ref)]),
+      Character(
+        id: 'f',
+        classes: [ClassLevel(ref: fighter.ref, level: 4, subclass: ek.ref)],
+      ),
       d,
     );
     final caster = stats.casters.single;
-    expect((caster.name, caster.spellList, caster.def.style, caster.preparedMax), ('Eldritch Knight', 'Wizard', 'known', 4));
+    expect(
+      (caster.name, caster.spellList, caster.def.style, caster.preparedMax),
+      ('Eldritch Knight', 'Wizard', 'known', 4),
+    );
     expect(stats.slots.first, 3);
   });
 
@@ -103,10 +118,12 @@ void main() {
       ..spells.add(KnownSpell(ref: data.spells.firstWhere((s) => s.name == 'Bless').ref, level: 1))
       ..spells.add(KnownSpell(ref: data.spells.firstWhere((s) => s.name == 'Hex').ref, level: 1));
     state.addCharacter(c);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => AppScope(state: state, child: child!),
-      home: SheetScreen(characterId: c.id, initialTab: 4),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => AppScope(state: state, child: child!),
+        home: SheetScreen(characterId: c.id, initialTab: 4),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('CLERIC SPELLS · LEVEL 3'), findsOneWidget);
     expect(find.text('WARLOCK SPELLS · LEVEL 2'), findsOneWidget);

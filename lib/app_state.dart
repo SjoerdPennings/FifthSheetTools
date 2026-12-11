@@ -43,22 +43,10 @@ class AppState extends ChangeNotifier {
     final srd = SourcePack.fromJson(jsonDecode(raw), builtIn: true);
     final packs = await storage.loadPacks();
     final chars = await storage.loadCharacters();
-    return AppState(storage, srd, packs, chars)..settings = await storage.loadSettings();
+    return AppState(storage, srd, packs, chars);
   }
 
   List<SourcePack> get packs => [srd, ...imported];
-
-  /// Device settings, stored next to the characters.
-  Map<String, dynamic> settings = {};
-
-  /// The beginner-friendly one-page sheet instead of the full tabbed one.
-  bool get simpleLayout => settings['simpleLayout'] == true;
-
-  void setSimpleLayout(bool on) {
-    settings['simpleLayout'] = on;
-    storage.saveSettings(settings);
-    notifyListeners();
-  }
 
   void _rebuild() {
     imported.sort((a, b) => a.info.name.compareTo(b.info.name));

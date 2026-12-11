@@ -55,9 +55,11 @@ void main() {
         'Visible Fighters: $fighters; hidden spells: ${all.spells.where(all.isSuperseded).length} of ${all.spells.length}',
       );
       expect(fighters, ['XPHB']);
-    final visible = all.classes.where((c) => all.classFilters.every((f) => f.$2(c))).map((c) => '${c.name} (${c.source})');
-    // ignore: avoid_print
-    print('Visible classes: ${visible.join(', ')}');
+      final visible = all.classes
+          .where((c) => all.classFilters.every((f) => f.$2(c)))
+          .map((c) => '${c.name} (${c.source})');
+      // ignore: avoid_print
+      print('Visible classes: ${visible.join(', ')}');
       final counts = pack.sourceCounts;
       // ignore: avoid_print
       print('${files.length} files, ${pack.entryCount} entries, ${importer.warnings.length} warnings');

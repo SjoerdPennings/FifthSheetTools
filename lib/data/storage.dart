@@ -63,17 +63,6 @@ class Storage {
     if (await f.exists()) await f.delete();
   }
 
-  File get _settings => File(p.join(root.path, 'settings.json'));
-
-  Future<Map<String, dynamic>> loadSettings() async {
-    try {
-      if (await _settings.exists()) return Map<String, dynamic>.from(jsonDecode(await _settings.readAsString()));
-    } catch (_) {}
-    return {};
-  }
-
-  Future<void> saveSettings(Map<String, dynamic> s) => _writeAtomic(_settings, jsonEncode(s));
-
   Future<List<SourcePack>> loadPacks() async {
     final out = <SourcePack>[];
     await for (final f in _sources.list()) {
