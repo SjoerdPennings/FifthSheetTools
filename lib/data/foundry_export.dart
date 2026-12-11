@@ -134,9 +134,11 @@ class FoundryExporter {
   }) => {'_id': id ?? _id(), 'name': name, 'type': type, 'system': system, 'flags': flags, '_stats': _stats};
 
   /// Foundry refuses imported documents (and their embedded items) without
-  /// a core version. These are the oldest versions whose data model the
-  /// export follows; Foundry migrates them forward on import.
-  static const _stats = {'coreVersion': '13.351', 'systemId': 'dnd5e', 'systemVersion': '5.1.0'};
+  /// a core version, and runs its data migrations for anything older. The
+  /// export follows the Foundry 14 / dnd5e 6 data model, so it claims a v14
+  /// build after the last token migration (14.357); older claims made
+  /// Foundry's token "depth" migration fail.
+  static const _stats = {'coreVersion': '14.360', 'systemId': 'dnd5e', 'systemVersion': '6.0.0'};
 
   Map<String, dynamic> _sourceField(String source) => {'book': source};
 
@@ -364,6 +366,8 @@ class FoundryExporter {
         ? 'unarmoredMonk'
         : 'default';
 
+    final size = (species?.size ?? 'Medium').toLowerCase();
+    final num tokenSize = size.startsWith('large') ? 2 : (size.startsWith('huge') ? 3 : 1);
     return {
       'name': c.name.isEmpty ? 'Unnamed' : c.name,
       'type': 'character',
@@ -416,6 +420,9 @@ class FoundryExporter {
       },
       'prototypeToken': {
         'name': c.name.isEmpty ? 'Unnamed' : c.name,
+        'width': tokenSize,
+        'height': tokenSize,
+        'depth': tokenSize,
         'actorLink': true,
         'disposition': 1,
         'sight': {'enabled': true},

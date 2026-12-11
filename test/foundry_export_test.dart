@@ -68,6 +68,8 @@ void main() {
     expect(items.every((i) => (i['_id'] as String).length == 16), isTrue);
     // Foundry rejects imports whose documents lack a core version.
     expect(actor['_stats']['coreVersion'], isNotEmpty);
+    // Without a size, Foundry 14's token migration breaks the prototype token.
+    expect(actor['prototypeToken']['depth'], 1);
     expect(items.every((i) => i['_stats']?['coreVersion'] != null), isTrue);
   });
 }
