@@ -42,22 +42,72 @@ const knownSourceNames = <String, String>{
   'Stream': 'Livestream',
   'TDCSR': "Tal'Dorei Campaign Setting Reborn",
   'TftYP': 'Tales from the Yawning Portal',
-  'HWAitW': 'Humblewood: Adventure in the Wood',
-  'GHPG': "Grim Hollow: Player's Guide",
-  'ToB1-2023': 'Tome of Beasts 1 (2023 Edition)',
 };
 
-/// Third-party books sold through D&D Beyond as Partnered Content that ship
-/// in the main 5e.tools data. Homebrew-format files mark their own sources
-/// with `"partnered": true` in `_meta.sources`, which the importer reads too.
-const partneredSources = {'DoDk', 'HWCS', 'HWAitW', 'TDCSR', 'GHLoE', 'GHPG', 'ToB1-2023'};
+/// D&D Beyond Partnered Content, as listed by 5e.tools (the homebrew
+/// index marks these files as partnered). Some also ship in the main data.
+/// Homebrew-format files mark their own sources with `"partnered": true` in
+/// `_meta.sources`, which the importer reads too.
+const partneredSourceNames = <String, String>{
+  "BoET": "Book of Ebon Tides",
+  "CBT": "Cthulhu by Torchlight",
+  "BndD": "D&D Beyond Drops",
+  "DDDD'24": "Dr Dhrolin's Dictionary of Dinosaurs (2024)",
+  "DoDk": "Dungeons of Drakkenheim",
+  "ISotSS": "Dungeons of Drakkenheim: In Search of the Smuggler's Secrets",
+  "ExE'24": "Exploring Eberron (2024)",
+  "FPW1": "Faster, Purple Worm! Everybody Dies, Vol. 1",
+  "FM!": "Flee, Mortals!",
+  "FoEQ": "Frontiers of Eberron: Quickstone",
+  "GH:CG'24": "Grim Hollow: Campaign Guide (2024)",
+  "GHLoE": "Grim Hollow: Lairs of Etharis",
+  "GH:PP": "Grim Hollow: Player Pack",
+  "GH:PG'24": "Grim Hollow: Player's Guide (2024)",
+  "HGtMH": "Heliana's Guide to Monster Hunting",
+  "HWCS": "Humblewood Campaign Setting",
+  "HWT": "Humblewood Tales",
+  "LoGDoG": "Legends of Greyhawk: Dreams of the Chained God",
+  "LoGEER": "Legends of Greyhawk: Elemental Evil Rising",
+  "LoGHOO": "Legends of Greyhawk: Heralds of the Old One",
+  "LoGSoS": "Legends of Greyhawk: Saviors of Safeton",
+  "LoGSFC": "Legends of Greyhawk: Secrets of the Free City",
+  "LoGTTC": "Legends of Greyhawk: Tales from Turtleback Cove",
+  "LoGTSI": "Legends of Greyhawk: The Tear-Stained Idol",
+  "MoDk": "Monsters of Drakkenheim",
+  "NS": "Northlands Sagas",
+  "NWB": "Northlands Worldbook",
+  "OSWCst": "One-Shot Wonders: 10 Coastal One-Shot Adventures",
+  "OSWDst": "One-Shot Wonders: 10 Desert One-Shot Adventures",
+  "OSWFrst": "One-Shot Wonders: 10 Forest One-Shot Adventures",
+  "OSWHAP": "One-Shot Wonders: Holiday Adventure Pack",
+  "RoS:SH": "Ruins of Symbaroum: Setting Handbook",
+  "SGEHPP": "Steinhardt's Guide to the Eldritch Hunt Player Pack",
+  "TDCSR": "Tal'Dorei Campaign Setting Reborn",
+  "TftS": "Tales from the Shadows",
+  "TCM'14": "The Crooked Moon (2014)",
+  "TCM'24": "The Crooked Moon (2024)",
+  "FGFD": "The Field Guide to Floral Dragons",
+  "TGS1'24": "The Griffon's Saddlebag, Book 1 (2024)",
+  "TGS2": "The Griffon's Saddlebag, Book 2",
+  "GC:VSS'24": "The Gunslinger Class: Valda's Spire of Secrets",
+  "IllR": "The Illrigger Revised",
+  "TLotRR": "The Lord of the Rings Roleplaying",
+  "TMC'24": "The Magus Class (2024)",
+  "TMoM": "The Malady of Minarrh",
+  "TPC'24": "The Pugilist Class (2024)",
+  "ToB1'23": "Tome of Beasts 1 (2023 Edition)",
+  "VSS:PP1": "Valda's Spire of Secrets: Player Pack 1",
+  "VSS:PP2": "Valda's Spire of Secrets: Player Pack 2",
+  "VtM:BB": "Vampire: The Masquerade - Bound by Blood",
+  "WEL": "Where Evil Lives: The MCDM Book of Boss Battles",
+};
 
 /// How an imported book is grouped when importing.
 enum SourceKind { official, partnered, playtest }
 
 SourceKind sourceKind(String source, [Set<String> markedPartnered = const {}]) {
   if (isPlaytest(source)) return SourceKind.playtest;
-  if (partneredSources.contains(source) || markedPartnered.contains(source)) return SourceKind.partnered;
+  if (partneredSourceNames.containsKey(source) || markedPartnered.contains(source)) return SourceKind.partnered;
   return SourceKind.official;
 }
 
@@ -72,7 +122,7 @@ String _words(String camel) => camel
 
 /// Full name for a source, preferring names read from the user's data.
 String sourceName(String source, [Map<String, String> known = const {}]) {
-  final n = known[source] ?? knownSourceNames[source];
+  final n = known[source] ?? knownSourceNames[source] ?? partneredSourceNames[source];
   if (n != null) return n;
   if (isPlaytest(source)) {
     final m = RegExp(r'^X?UA(\d{4})?(.*)$').firstMatch(source)!;
