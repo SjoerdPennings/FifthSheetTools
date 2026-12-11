@@ -42,7 +42,24 @@ const knownSourceNames = <String, String>{
   'Stream': 'Livestream',
   'TDCSR': "Tal'Dorei Campaign Setting Reborn",
   'TftYP': 'Tales from the Yawning Portal',
+  'HWAitW': 'Humblewood: Adventure in the Wood',
+  'GHPG': "Grim Hollow: Player's Guide",
+  'ToB1-2023': 'Tome of Beasts 1 (2023 Edition)',
 };
+
+/// Third-party books sold through D&D Beyond as Partnered Content that ship
+/// in the main 5e.tools data. Homebrew-format files mark their own sources
+/// with `"partnered": true` in `_meta.sources`, which the importer reads too.
+const partneredSources = {'DoDk', 'HWCS', 'HWAitW', 'TDCSR', 'GHLoE', 'GHPG', 'ToB1-2023'};
+
+/// How an imported book is grouped when importing.
+enum SourceKind { official, partnered, playtest }
+
+SourceKind sourceKind(String source, [Set<String> markedPartnered = const {}]) {
+  if (isPlaytest(source)) return SourceKind.playtest;
+  if (partneredSources.contains(source) || markedPartnered.contains(source)) return SourceKind.partnered;
+  return SourceKind.official;
+}
 
 /// Unearthed Arcana playtest material, e.g. "UA2020SpellsAndMagicTattoos"
 /// or "XUA2024PlayerHandbook".

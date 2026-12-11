@@ -26,7 +26,7 @@ void main() {
     final saved = await state.commitImport(pending, pack.sourceCounts.keys.toSet(), 'All');
     // ignore: avoid_print
     print(saved.map((p) => '${p.info.name}: ${p.bookSources.length} books').join(' | '));
-    expect(saved.length, 2);
+    expect(saved.length, 3);
     final counts = pack.sourceCounts;
     // ignore: avoid_print
     print('${files.length} files, ${pack.entryCount} entries, ${importer.warnings.length} warnings');

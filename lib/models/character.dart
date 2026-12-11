@@ -22,22 +22,21 @@ class ClassLevel {
   /// Empty means "use the average".
   List<int> hpRolls;
 
-  ClassLevel({required this.ref, this.subclass, this.level = 1, List<int>? hpRolls})
-      : hpRolls = hpRolls ?? [];
+  ClassLevel({required this.ref, this.subclass, this.level = 1, List<int>? hpRolls}) : hpRolls = hpRolls ?? [];
 
   factory ClassLevel.fromJson(Map<String, dynamic> j) => ClassLevel(
-        ref: _ref(j['class'])!,
-        subclass: _ref(j['subclass']),
-        level: (j['level'] as num?)?.toInt() ?? 1,
-        hpRolls: ((j['hpRolls'] as List?) ?? []).map((e) => (e as num).toInt()).toList(),
-      );
+    ref: _ref(j['class'])!,
+    subclass: _ref(j['subclass']),
+    level: (j['level'] as num?)?.toInt() ?? 1,
+    hpRolls: ((j['hpRolls'] as List?) ?? []).map((e) => (e as num).toInt()).toList(),
+  );
 
   Map<String, dynamic> toJson() => {
-        'class': ref.toJson(),
-        if (subclass != null) 'subclass': subclass!.toJson(),
-        'level': level,
-        if (hpRolls.isNotEmpty) 'hpRolls': hpRolls,
-      };
+    'class': ref.toJson(),
+    if (subclass != null) 'subclass': subclass!.toJson(),
+    'level': level,
+    if (hpRolls.isNotEmpty) 'hpRolls': hpRolls,
+  };
 }
 
 class InventoryItem {
@@ -49,20 +48,20 @@ class InventoryItem {
   InventoryItem({required this.name, this.ref, this.quantity = 1, this.equipped = false, this.notes = ''});
 
   factory InventoryItem.fromJson(Map<String, dynamic> j) => InventoryItem(
-        name: j['name']?.toString() ?? '',
-        ref: _ref(j['ref']),
-        quantity: (j['quantity'] as num?)?.toInt() ?? 1,
-        equipped: j['equipped'] == true,
-        notes: j['notes']?.toString() ?? '',
-      );
+    name: j['name']?.toString() ?? '',
+    ref: _ref(j['ref']),
+    quantity: (j['quantity'] as num?)?.toInt() ?? 1,
+    equipped: j['equipped'] == true,
+    notes: j['notes']?.toString() ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        if (ref != null) 'ref': ref!.toJson(),
-        'quantity': quantity,
-        'equipped': equipped,
-        if (notes.isNotEmpty) 'notes': notes,
-      };
+    'name': name,
+    if (ref != null) 'ref': ref!.toJson(),
+    'quantity': quantity,
+    'equipped': equipped,
+    if (notes.isNotEmpty) 'notes': notes,
+  };
 }
 
 class KnownSpell {
@@ -71,11 +70,8 @@ class KnownSpell {
   bool prepared;
   KnownSpell({required this.ref, required this.level, this.prepared = false});
 
-  factory KnownSpell.fromJson(Map<String, dynamic> j) => KnownSpell(
-        ref: _ref(j['spell'])!,
-        level: (j['level'] as num?)?.toInt() ?? 0,
-        prepared: j['prepared'] == true,
-      );
+  factory KnownSpell.fromJson(Map<String, dynamic> j) =>
+      KnownSpell(ref: _ref(j['spell'])!, level: (j['level'] as num?)?.toInt() ?? 0, prepared: j['prepared'] == true);
 
   Map<String, dynamic> toJson() => {'spell': ref.toJson(), 'level': level, 'prepared': prepared};
 }
@@ -171,20 +167,20 @@ class Character {
     this.personality = '',
     this.backstory = '',
     this.notes = '',
-  })  : createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now(),
-        classes = classes ?? [],
-        feats = feats ?? [],
-        baseScores = baseScores ?? {for (final a in abilities) a: 10},
-        backgroundBonus = backgroundBonus ?? {},
-        otherBonus = otherBonus ?? {},
-        skillProficiencies = skillProficiencies ?? [],
-        expertise = expertise ?? [],
-        extraSaveProficiencies = extraSaveProficiencies ?? [],
-        inventory = inventory ?? [],
-        currency = currency ?? {'cp': 0, 'sp': 0, 'ep': 0, 'gp': 0, 'pp': 0},
-        spells = spells ?? [],
-        slotsUsed = slotsUsed ?? List.filled(10, 0);
+  }) : createdAt = createdAt ?? DateTime.now(),
+       updatedAt = updatedAt ?? DateTime.now(),
+       classes = classes ?? [],
+       feats = feats ?? [],
+       baseScores = baseScores ?? {for (final a in abilities) a: 10},
+       backgroundBonus = backgroundBonus ?? {},
+       otherBonus = otherBonus ?? {},
+       skillProficiencies = skillProficiencies ?? [],
+       expertise = expertise ?? [],
+       extraSaveProficiencies = extraSaveProficiencies ?? [],
+       inventory = inventory ?? [],
+       currency = currency ?? {'cp': 0, 'sp': 0, 'ep': 0, 'gp': 0, 'pp': 0},
+       spells = spells ?? [],
+       slotsUsed = slotsUsed ?? List.filled(10, 0);
 
   int get totalLevel => classes.fold(0, (s, c) => s + c.level);
 
@@ -233,9 +229,7 @@ class Character {
       updatedAt: DateTime.tryParse(j['updatedAt']?.toString() ?? ''),
       species: _ref(j['species']),
       background: _ref(j['background']),
-      classes: ((j['classes'] as List?) ?? [])
-          .map((e) => ClassLevel.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
+      classes: ((j['classes'] as List?) ?? []).map((e) => ClassLevel.fromJson(Map<String, dynamic>.from(e))).toList(),
       feats: ((j['feats'] as List?) ?? []).map((e) => _ref(e)!).toList(),
       baseScores: _intMap(j['baseScores']),
       backgroundBonus: _intMap(j['backgroundBonus']),
@@ -257,9 +251,7 @@ class Character {
           .map((e) => InventoryItem.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       currency: {'cp': 0, 'sp': 0, 'ep': 0, 'gp': 0, 'pp': 0, ..._intMap(j['currency'])},
-      spells: ((j['spells'] as List?) ?? [])
-          .map((e) => KnownSpell.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
+      spells: ((j['spells'] as List?) ?? []).map((e) => KnownSpell.fromJson(Map<String, dynamic>.from(e))).toList(),
       slotsUsed: slots,
       appearance: j['appearance']?.toString() ?? '',
       personality: j['personality']?.toString() ?? '',
@@ -269,43 +261,43 @@ class Character {
   }
 
   Map<String, dynamic> toJson() => {
-        'format': characterFormat,
-        'version': characterFormatVersion,
-        'id': id,
-        'name': name,
-        'playerName': playerName,
-        'alignment': alignment,
-        'createdAt': createdAt.toIso8601String(),
-        'updatedAt': updatedAt.toIso8601String(),
-        if (species != null) 'species': species!.toJson(),
-        if (background != null) 'background': background!.toJson(),
-        'classes': classes.map((c) => c.toJson()).toList(),
-        'feats': feats.map((f) => f.toJson()).toList(),
-        'baseScores': baseScores,
-        'backgroundBonus': backgroundBonus,
-        'otherBonus': otherBonus,
-        'skillProficiencies': skillProficiencies,
-        'expertise': expertise,
-        'extraSaveProficiencies': extraSaveProficiencies,
-        'toolProficiencies': toolProficiencies,
-        'languages': languages,
-        if (maxHpOverride != null) 'maxHpOverride': maxHpOverride,
-        'currentHp': currentHp,
-        'tempHp': tempHp,
-        'hitDiceUsed': hitDiceUsed,
-        'deathSuccesses': deathSuccesses,
-        'deathFailures': deathFailures,
-        'heroicInspiration': heroicInspiration,
-        'acBonus': acBonus,
-        'inventory': inventory.map((i) => i.toJson()).toList(),
-        'currency': currency,
-        'spells': spells.map((s) => s.toJson()).toList(),
-        'slotsUsed': slotsUsed,
-        'appearance': appearance,
-        'personality': personality,
-        'backstory': backstory,
-        'notes': notes,
-      };
+    'format': characterFormat,
+    'version': characterFormatVersion,
+    'id': id,
+    'name': name,
+    'playerName': playerName,
+    'alignment': alignment,
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+    if (species != null) 'species': species!.toJson(),
+    if (background != null) 'background': background!.toJson(),
+    'classes': classes.map((c) => c.toJson()).toList(),
+    'feats': feats.map((f) => f.toJson()).toList(),
+    'baseScores': baseScores,
+    'backgroundBonus': backgroundBonus,
+    'otherBonus': otherBonus,
+    'skillProficiencies': skillProficiencies,
+    'expertise': expertise,
+    'extraSaveProficiencies': extraSaveProficiencies,
+    'toolProficiencies': toolProficiencies,
+    'languages': languages,
+    if (maxHpOverride != null) 'maxHpOverride': maxHpOverride,
+    'currentHp': currentHp,
+    'tempHp': tempHp,
+    'hitDiceUsed': hitDiceUsed,
+    'deathSuccesses': deathSuccesses,
+    'deathFailures': deathFailures,
+    'heroicInspiration': heroicInspiration,
+    'acBonus': acBonus,
+    'inventory': inventory.map((i) => i.toJson()).toList(),
+    'currency': currency,
+    'spells': spells.map((s) => s.toJson()).toList(),
+    'slotsUsed': slotsUsed,
+    'appearance': appearance,
+    'personality': personality,
+    'backstory': backstory,
+    'notes': notes,
+  };
 
   Character copy() => Character.fromJson(toJson());
 }
@@ -335,13 +327,9 @@ class CharacterStats {
 
   ClassDef? get primaryClass => c.classes.isEmpty ? null : data.classById(c.classes.first.ref.id);
 
-  Set<String> get saveProficiencies => {
-        ...?primaryClass?.saves,
-        ...c.extraSaveProficiencies,
-      };
+  Set<String> get saveProficiencies => {...?primaryClass?.saves, ...c.extraSaveProficiencies};
 
-  int save(String ability) =>
-      c.mod(ability) + (saveProficiencies.contains(ability) ? c.proficiency : 0);
+  int save(String ability) => c.mod(ability) + (saveProficiencies.contains(ability) ? c.proficiency : 0);
 
   int skill(String skill) {
     final ability = skills[skill] ?? 'str';
@@ -433,9 +421,9 @@ class CharacterStats {
   // ---- Spellcasting ----
 
   List<(ClassDef, ClassLevel)> get casterClasses => [
-        for (final cl in c.classes)
-          if (data.classById(cl.ref.id) case final def? when def.casterType != 'none') (def, cl),
-      ];
+    for (final cl in c.classes)
+      if (data.classById(cl.ref.id) case final def? when def.casterType != 'none') (def, cl),
+  ];
 
   bool get isCaster => casterClasses.isNotEmpty || c.spells.isNotEmpty;
 
@@ -449,9 +437,7 @@ class CharacterStats {
   int? get spellSaveDc => spellAbility == null ? null : 8 + c.proficiency + c.mod(spellAbility!);
   int? get spellAttack => spellAbility == null ? null : c.proficiency + c.mod(spellAbility!);
 
-  List<int> get slots => spellSlots(casterLevel([
-        for (final (def, cl) in casterClasses) (def.casterType, cl.level),
-      ]));
+  List<int> get slots => spellSlots(casterLevel([for (final (def, cl) in casterClasses) (def.casterType, cl.level)]));
 
   (int, int) get pact {
     var lvl = 0;
@@ -536,7 +522,8 @@ class CharacterStats {
   List<Ref> get missing {
     final out = <Ref>[];
     for (final r in c.references) {
-      final found = data.classById(r.id) ??
+      final found =
+          data.classById(r.id) ??
           data.speciesById(r.id) ??
           data.backgroundById(r.id) ??
           data.featById(r.id) ??

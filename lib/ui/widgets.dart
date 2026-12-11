@@ -14,10 +14,14 @@ class MarkdownText extends StatelessWidget {
     final parts = s.split('**');
     for (var i = 0; i < parts.length; i++) {
       if (parts[i].isEmpty) continue;
-      out.add(TextSpan(
-        text: parts[i],
-        style: i.isOdd ? base?.copyWith(fontWeight: FontWeight.bold) ?? const TextStyle(fontWeight: FontWeight.bold) : base,
-      ));
+      out.add(
+        TextSpan(
+          text: parts[i],
+          style: i.isOdd
+              ? base?.copyWith(fontWeight: FontWeight.bold) ?? const TextStyle(fontWeight: FontWeight.bold)
+              : base,
+        ),
+      );
     }
     return out;
   }
@@ -37,15 +41,20 @@ class MarkdownText extends StatelessWidget {
           final bullet = l.trimLeft().startsWith('- ');
           final content = bullet ? l.trimLeft().substring(2) : l;
           final rich = Text.rich(TextSpan(children: spans(content, style)));
-          children.add(Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: bullet
-                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Padding(padding: EdgeInsets.only(left: 4, right: 8), child: Text('•')),
-                    Expanded(child: rich),
-                  ])
-                : rich,
-          ));
+          children.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: bullet
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(padding: EdgeInsets.only(left: 4, right: 8), child: Text('•')),
+                        Expanded(child: rich),
+                      ],
+                    )
+                  : rich,
+            ),
+          );
         }
       }
       children.add(const SizedBox(height: 6));
@@ -73,16 +82,18 @@ class MarkdownText extends StatelessWidget {
         border: TableBorder.all(color: border),
         children: [
           for (var i = 0; i < rows.length; i++)
-            TableRow(children: [
-              for (var c = 0; c < width; c++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Text(
-                    c < rows[i].length ? rows[i][c].replaceAll('**', '') : '',
-                    style: i == 0 ? const TextStyle(fontWeight: FontWeight.bold) : null,
+            TableRow(
+              children: [
+                for (var c = 0; c < width; c++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Text(
+                      c < rows[i].length ? rows[i][c].replaceAll('**', '') : '',
+                      style: i == 0 ? const TextStyle(fontWeight: FontWeight.bold) : null,
+                    ),
                   ),
-                ),
-            ]),
+              ],
+            ),
         ],
       ),
     );
@@ -105,16 +116,18 @@ class Section extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Expanded(
-                child: Text(title.toUpperCase(),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                          letterSpacing: 1.1,
-                        )),
-              ),
-              ...actions,
-            ]),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(color: Theme.of(context).colorScheme.primary, letterSpacing: 1.1),
+                  ),
+                ),
+                ...actions,
+              ],
+            ),
             const SizedBox(height: 8),
             child,
           ],
@@ -141,28 +154,31 @@ class NumberStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        icon: const Icon(Icons.remove),
-        onPressed: value > min ? () => onChanged(value - 1) : null,
-      ),
-      InkWell(
-        onTap: () async {
-          final v = await askNumber(context, value);
-          if (v != null) onChanged(v.clamp(min, max));
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Text(format?.call(value) ?? '$value', style: Theme.of(context).textTheme.titleMedium),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.remove),
+          onPressed: value > min ? () => onChanged(value - 1) : null,
         ),
-      ),
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        icon: const Icon(Icons.add),
-        onPressed: value < max ? () => onChanged(value + 1) : null,
-      ),
-    ]);
+        InkWell(
+          onTap: () async {
+            final v = await askNumber(context, value);
+            if (v != null) onChanged(v.clamp(min, max));
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Text(format?.call(value) ?? '$value', style: Theme.of(context).textTheme.titleMedium),
+          ),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.add),
+          onPressed: value < max ? () => onChanged(value + 1) : null,
+        ),
+      ],
+    );
   }
 }
 
@@ -239,12 +255,12 @@ class _SyncedTextFieldState extends State<SyncedTextField> {
 
   @override
   Widget build(BuildContext context) => TextField(
-        controller: _c,
-        maxLines: widget.maxLines,
-        minLines: widget.minLines,
-        decoration: InputDecoration(labelText: widget.label, border: const OutlineInputBorder(), alignLabelWithHint: true),
-        onChanged: widget.onChanged,
-      );
+    controller: _c,
+    maxLines: widget.maxLines,
+    minLines: widget.minLines,
+    decoration: InputDecoration(labelText: widget.label, border: const OutlineInputBorder(), alignLabelWithHint: true),
+    onChanged: widget.onChanged,
+  );
 }
 
 void showDetails(BuildContext context, String title, String subtitle, String body) {
@@ -255,14 +271,17 @@ void showDetails(BuildContext context, String title, String subtitle, String bod
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (subtitle.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(subtitle, style: Theme.of(ctx).textTheme.bodySmall),
-              ),
-            MarkdownText(body.isEmpty ? 'No description available.' : body),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (subtitle.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(subtitle, style: Theme.of(ctx).textTheme.bodySmall),
+                ),
+              MarkdownText(body.isEmpty ? 'No description available.' : body),
+            ],
+          ),
         ),
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
@@ -281,13 +300,8 @@ Future<T?> pickEntry<T extends Entry>(
 }) {
   return showDialog<T>(
     context: context,
-    builder: (ctx) => _EntryPicker<T>(
-      title: title,
-      entries: entries,
-      subtitle: subtitle,
-      details: details,
-      filters: filters,
-    ),
+    builder: (ctx) =>
+        _EntryPicker<T>(title: title, entries: entries, subtitle: subtitle, details: details, filters: filters),
   );
 }
 
@@ -363,65 +377,82 @@ class _EntryPickerState<T extends Entry> extends State<_EntryPicker<T>> {
         constraints: BoxConstraints(maxWidth: wide ? 1100 : 560, maxHeight: 760),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            TextField(
-              autofocus: true,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', border: OutlineInputBorder()),
-              onChanged: (v) => setState(() => _query = v),
-            ),
-            if (widget.filters.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Wrap(spacing: 8, children: [
-                  for (var i = 0; i < widget.filters.length; i++)
-                    FilterChip(
-                      label: Text(widget.filters[i].$1),
-                      selected: _activeFilters.contains(i),
-                      onSelected: (on) => setState(() => on ? _activeFilters.add(i) : _activeFilters.remove(i)),
-                    ),
-                ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              TextField(
+                autofocus: true,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (v) => setState(() => _query = v),
               ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: list.isEmpty
-                  ? const Center(child: Text('Nothing matches.'))
-                  : wide
-                      ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (widget.filters.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (var i = 0; i < widget.filters.length; i++)
+                        FilterChip(
+                          label: Text(widget.filters[i].$1),
+                          selected: _activeFilters.contains(i),
+                          onSelected: (on) => setState(() => on ? _activeFilters.add(i) : _activeFilters.remove(i)),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: list.isEmpty
+                    ? const Center(child: Text('Nothing matches.'))
+                    : wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                           SizedBox(width: 380, child: listView),
                           const VerticalDivider(),
                           Expanded(
                             child: _preview == null
                                 ? const Center(child: Text('Click an entry to read it, click again to choose it.'))
-                                : ListView(padding: const EdgeInsets.all(8), children: [
-                                    Text(_preview!.name, style: Theme.of(context).textTheme.titleLarge),
-                                    Text(
-                                      [widget.subtitle?.call(_preview as T) ?? '', _preview!.source]
-                                          .where((s) => s.isNotEmpty)
-                                          .join(' · '),
-                                      style: Theme.of(context).textTheme.bodySmall,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    MarkdownText(widget.details!(_preview as T)),
-                                    const SizedBox(height: 12),
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: FilledButton(
-                                        onPressed: () => Navigator.pop(context, _preview),
-                                        child: Text('Choose ${_preview!.name}'),
+                                : ListView(
+                                    padding: const EdgeInsets.all(8),
+                                    children: [
+                                      Text(_preview!.name, style: Theme.of(context).textTheme.titleLarge),
+                                      Text(
+                                        [
+                                          widget.subtitle?.call(_preview as T) ?? '',
+                                          _preview!.source,
+                                        ].where((s) => s.isNotEmpty).join(' · '),
+                                        style: Theme.of(context).textTheme.bodySmall,
                                       ),
-                                    ),
-                                  ]),
+                                      const SizedBox(height: 12),
+                                      MarkdownText(widget.details!(_preview as T)),
+                                      const SizedBox(height: 12),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: FilledButton(
+                                          onPressed: () => Navigator.pop(context, _preview),
+                                          child: Text('Choose ${_preview!.name}'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                           ),
-                        ])
-                      : listView,
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            ),
-          ]),
+                        ],
+                      )
+                    : listView,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+              ),
+            ],
+          ),
         ),
       ),
     );

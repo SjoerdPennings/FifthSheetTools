@@ -152,4 +152,24 @@ void main() {
     expect(isPlaytest('UA'), isTrue);
     expect(isPlaytest('XPHB'), isFalse);
   });
+
+  test('partnered content is detected from the known list and from _meta', () {
+    expect(sourceKind('TDCSR'), SourceKind.partnered);
+    expect(sourceKind('XPHB'), SourceKind.official);
+    expect(sourceKind('UAModernMagic'), SourceKind.playtest);
+    final importer = FiveToolsImporter()
+      ..addFile('brew.json', {
+        '_meta': {
+          'sources': [
+            {'json': 'MyBrew', 'full': 'My Partnered Book', 'partnered': true},
+          ],
+        },
+        'feat': [
+          {'name': 'Lucky Star', 'source': 'MyBrew', 'entries': ['Shine.']},
+        ],
+      });
+    importer.build(id: 'x', name: 'x');
+    expect(importer.metaNames['MyBrew'], 'My Partnered Book');
+    expect(sourceKind('MyBrew', importer.metaPartnered), SourceKind.partnered);
+  });
 }
