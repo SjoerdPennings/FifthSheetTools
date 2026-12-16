@@ -72,6 +72,31 @@ class GitHubDownloader {
     };
   }
 
+  /// Looks through the whole repository (one request) for the shallowest
+  /// folder that contains both class/ and spells/ folders.
+  Future<String?> _findDataFolder(GitHubRepo r, String ref) async {
+    final j = await _getJson(
+      Uri.https('api.github.com', '/repos/${r.owner}/${r.repo}/git/trees/$ref', {'recursive': '1'}),
+    );
+    if (j is! Map || j['tree'] is! List) return null;
+    final dirs = {
+      for (final e in (j['tree'] as List).whereType<Map>())
+        if (e['type'] == 'tree') e['path'].toString(),
+    };
+    final candidates = <String>[];
+    for (final d in dirs) {
+      if (p.posix.basename(d) != 'class') continue;
+      final parent = p.posix.dirname(d) == '.' ? '' : p.posix.dirname(d);
+      final spells = parent.isEmpty ? 'spells' : '$parent/spells';
+      if (!dirs.contains(spells)) continue;
+      if (r.path.isNotEmpty && !(parent == r.path || parent.startsWith('${r.path}/'))) continue;
+      candidates.add(parent);
+    }
+    if (candidates.isEmpty) return null;
+    candidates.sort((a, b) => '/'.allMatches(a).length.compareTo('/'.allMatches(b).length));
+    return candidates.first;
+  }
+
   /// Downloads the wanted files into [dest] (keeping class/ and spells/
   /// subfolders) and returns their local paths.
   Future<List<String>> download(GitHubRepo r, Directory dest, {void Function(String status)? onStatus}) async {
@@ -84,16 +109,29 @@ class GitHubDownloader {
         ref = info['default_branch']?.toString() ?? 'main';
       }
 
-      // Find the data folder: the given path, or <path>/data.
+      // Find the data folder: the linked folder, its "data" subfolder, or
+      // else any folder in the repository that holds class/ and spells/.
+      bool isData(Map<String, (String, String?)>? l) =>
+          l != null && (l.containsKey('class') || l.containsKey('spells') || l.containsKey('races.json'));
       String? base;
       Map<String, (String, String?)>? top;
-      for (final candidate in [if (r.path.isNotEmpty) r.path, r.path.isEmpty ? 'data' : '${r.path}/data']) {
+      for (final candidate in [r.path, r.path.isEmpty ? 'data' : '${r.path}/data']) {
         final listing = await _list(r, ref, candidate);
-        if (listing != null &&
-            (listing.containsKey('class') || listing.containsKey('spells') || listing.containsKey('races.json'))) {
+        if (isData(listing)) {
           base = candidate;
           top = listing;
           break;
+        }
+      }
+      if (base == null) {
+        onStatus?.call('Searching ${r.owner}/${r.repo} for its data folder…');
+        final found = await _findDataFolder(r, ref);
+        if (found != null) {
+          final listing = await _list(r, ref, found);
+          if (isData(listing)) {
+            base = found;
+            top = listing;
+          }
         }
       }
       if (base == null || top == null) {
