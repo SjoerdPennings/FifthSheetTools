@@ -717,10 +717,8 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
   }
 }
 
-/// Picks books from the 5e.tools homebrew repository's index, listed by
-/// category like the 5e.tools book list. Partnered content (third-party books
-/// sold with Wizards of the Coast) is listed only when its switch is on, and
-/// books with nothing a character can use only on request.
+/// Picks books from the 5e.tools homebrew repository's index: every book in
+/// one list, with search and Partnered / Non-partnered filters.
 class HomebrewPickerDialog extends StatefulWidget {
   final HomebrewIndex index;
   const HomebrewPickerDialog({super.key, required this.index});
@@ -730,23 +728,15 @@ class HomebrewPickerDialog extends StatefulWidget {
 }
 
 class HomebrewPickerDialogState extends State<HomebrewPickerDialog> {
-  bool _partnered = false;
-  bool _showUnusable = false;
+  bool _partnered = true;
+  bool _nonPartnered = true;
   String _query = '';
-  String? _category; // null = all
-  final Set<String> _kinds = {};
   final Set<String> _chosen = {};
-
-  static String _categoryOf(HomebrewFile f) => homebrewCategories.containsKey(f.category) ? f.category : 'other';
-  static String _categoryLabel(String c) => homebrewCategories[c] ?? 'Other';
 
   List<HomebrewFile> get _visible {
     final q = _query.toLowerCase();
     return widget.index.files.where((f) {
-      if (f.partnered && !_partnered) return false;
-      if (!f.usable && !_showUnusable) return false;
-      if (_category != null && _categoryOf(f) != _category) return false;
-      if (_kinds.isNotEmpty && !f.kinds.any(_kinds.contains)) return false;
+      if (f.partnered ? !_partnered : !_nonPartnered) return false;
       if (q.isEmpty) return true;
       return f.title.toLowerCase().contains(q) ||
           f.author.toLowerCase().contains(q) ||
@@ -758,50 +748,17 @@ class HomebrewPickerDialogState extends State<HomebrewPickerDialog> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final list = _visible;
-    final order = [...homebrewCategories.keys, 'other'];
-    // Group by category, in the order of the 5e.tools homebrew folders.
-    final groups = <String, List<HomebrewFile>>{};
-    for (final f in list) {
-      (groups[_categoryOf(f)] ??= []).add(f);
-    }
-    final rows = <Object>[
-      for (final c in order)
-        if (groups[c] != null) ...[c, ...groups[c]!],
-    ];
-    final partneredCount = widget.index.files.where((f) => f.partnered).length;
-    final chosen = widget.index.files.where((f) => _chosen.contains(f.path)).toList();
-    final categoriesPresent = order.where((c) => widget.index.files.any((f) => _categoryOf(f) == c)).toList();
-
+    final files = widget.index.files;
+    final partneredCount = files.where((f) => f.partnered).length;
+    final chosen = files.where((f) => _chosen.contains(f.path)).toList();
     return AlertDialog(
       title: const Text('Choose homebrew books'),
       content: SizedBox(
-        width: 720,
-        height: 680,
+        width: 680,
+        height: 640,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SwitchListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              value: _partnered,
-              onChanged: (v) => setState(() {
-                _partnered = v;
-                if (!v) _chosen.removeWhere((p) => widget.index.files.any((f) => f.path == p && f.partnered));
-              }),
-              title: Text('Show partnered content ($partneredCount)'),
-              subtitle: const Text(
-                'Third-party books sold with Wizards of the Coast, like Tal\'Dorei Reborn or Grim Hollow. '
-                'They are saved as a separate "Partnered content" entry.',
-              ),
-            ),
-            SwitchListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              value: _showUnusable,
-              onChanged: (v) => setState(() => _showUnusable = v),
-              title: const Text('Also list books without character options'),
-              subtitle: const Text('Books with only creatures, adventures or rules. They can\'t be imported here.'),
-            ),
             TextField(
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
@@ -813,52 +770,28 @@ class HomebrewPickerDialogState extends State<HomebrewPickerDialog> {
             ),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 8,
               children: [
-                ChoiceChip(
-                  label: const Text('All'),
-                  selected: _category == null,
-                  onSelected: (_) => setState(() => _category = null),
+                FilterChip(
+                  label: Text('Partnered ($partneredCount)'),
+                  tooltip: 'Third-party books sold with Wizards of the Coast. Saved as "Partnered content".',
+                  selected: _partnered,
+                  onSelected: (v) => setState(() => _partnered = v),
                 ),
-                for (final c in categoriesPresent)
-                  ChoiceChip(
-                    label: Text(_categoryLabel(c)),
-                    selected: _category == c,
-                    onSelected: (on) => setState(() => _category = on ? c : null),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text('Contains:', style: t.bodySmall),
-                for (final e in homebrewKinds.entries)
-                  FilterChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(e.value),
-                    selected: _kinds.contains(e.key),
-                    onSelected: (on) => setState(() => on ? _kinds.add(e.key) : _kinds.remove(e.key)),
-                  ),
+                FilterChip(
+                  label: Text('Non-partnered (${files.length - partneredCount})'),
+                  selected: _nonPartnered,
+                  onSelected: (v) => setState(() => _nonPartnered = v),
+                ),
               ],
             ),
             const SizedBox(height: 4),
             Text('${list.length} books · ${chosen.length} chosen', style: t.bodySmall),
             Expanded(
               child: ListView.builder(
-                itemCount: rows.length,
+                itemCount: list.length,
                 itemBuilder: (context, i) {
-                  final row = rows[i];
-                  if (row is String) {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 12, bottom: 4),
-                      child: Text('${_categoryLabel(row)} (${groups[row]!.length})', style: t.titleSmall),
-                    );
-                  }
-                  final f = row as HomebrewFile;
+                  final f = list[i];
                   return CheckboxListTile(
                     dense: true,
                     value: _chosen.contains(f.path),
@@ -869,10 +802,9 @@ class HomebrewPickerDialogState extends State<HomebrewPickerDialog> {
                     subtitle: Text(
                       [
                         if (f.author.isNotEmpty) f.author,
-                        if (f.sources.isNotEmpty) f.sources.join(', '),
                         f.usable
                             ? 'Contains ${f.kinds.map((k) => homebrewKinds[k]).whereType<String>().join(', ')}'
-                            : 'No character options',
+                            : 'No character options (only creatures, adventures or rules)',
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
