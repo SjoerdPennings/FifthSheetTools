@@ -57,7 +57,7 @@ void main() {
     expect(result!.$1, {'XPHB', 'TDCSR'});
   });
 
-  testWidgets('homebrew picker hides partnered files until switched on', (tester) async {
+  testWidgets('homebrew picker lists every book with Partnered / Non-partnered filters', (tester) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -85,13 +85,13 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('The Gunslinger'), findsOneWidget);
-    expect(find.text('Classes (1)'), findsOneWidget); // grouped by category
-    expect(find.text('Monster Manual of Mayhem'), findsNothing); // nothing a character can use
-    expect(find.widgetWithText(CheckboxListTile, "Tal'Dorei Reborn  · Partnered"), findsNothing);
-    await tester.tap(find.textContaining('Show partnered content'));
+    final partnered = find.widgetWithText(CheckboxListTile, "Tal'Dorei Reborn  · Partnered");
+    expect(find.text('3 books · 0 chosen'), findsOneWidget);
+    expect(partnered, findsOneWidget);
+    await tester.tap(find.text('Non-partnered (2)'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(CheckboxListTile, "Tal'Dorei Reborn  · Partnered"));
+    expect(find.text('The Gunslinger'), findsNothing);
+    await tester.tap(partnered);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Download 1'));
     await tester.pumpAndSettle();
