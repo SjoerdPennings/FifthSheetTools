@@ -1,0 +1,3 @@
+tags:
+  preview:
+    skip: "Phone preview images: run with --tags preview --update-goldens"
