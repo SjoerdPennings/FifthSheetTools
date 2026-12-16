@@ -260,6 +260,7 @@ class FiveToolsImporter {
   // ---------------- Classes ----------------
 
   List<ClassDef> _buildClasses() {
+    final used = <Map<String, dynamic>>{};
     final out = <ClassDef>[];
     final resolvedSubs = _subclasses
         .map(
@@ -304,6 +305,7 @@ class FiveToolsImporter {
       for (final s in resolvedSubs) {
         if (_str(s['className']) != name || _str(s['classSource'] ?? 'PHB') != source) continue;
         subclasses.add(_buildSubclass(s, name, source));
+        used.add(s);
       }
 
       out.add(
@@ -337,6 +339,31 @@ class FiveToolsImporter {
         ),
       );
     }
+
+    // Subclasses for classes from other files or books (common in homebrew,
+    // e.g. a new Wizard subclass): keep them on a hidden carrier class so
+    // they show up for the same-named class that is loaded.
+    final orphans = <(String, String), List<Map<String, dynamic>>>{};
+    for (final s in resolvedSubs) {
+      if (used.contains(s) || _str(s['className']).isEmpty || _str(s['name']).isEmpty) continue;
+      (orphans[(_str(s['className']), _str(s['classSource'] ?? 'PHB'))] ??= []).add(s);
+    }
+    orphans.forEach((key, subs) {
+      final (name, source) = key;
+      out.add(
+        ClassDef(
+          id: _id(name, source),
+          name: name,
+          source: source,
+          hitDie: 8,
+          saves: const [],
+          skillChoices: const SkillChoices(0, []),
+          features: const [],
+          subclasses: [for (final s in subs) _buildSubclass(s, name, source)],
+          subclassOnly: true,
+        ),
+      );
+    });
     return out;
   }
 

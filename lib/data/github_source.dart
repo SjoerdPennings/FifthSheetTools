@@ -36,6 +36,47 @@ class GitHubRepo {
   }
 }
 
+/// One file in the 5e.tools homebrew repository.
+class HomebrewFile {
+  /// Path in the repository, e.g. "class/Author; Title.json".
+  final String path;
+  final List<String> names;
+  final List<String> sources;
+  final bool partnered;
+
+  /// What the file holds that the importer reads: class, subclass, race,
+  /// background, feat, spell, item.
+  final Set<String> kinds;
+  HomebrewFile(this.path, this.names, this.sources, this.partnered, this.kinds);
+
+  String get fileName => p.posix.basename(path);
+  String get author => fileName.contains(';') ? fileName.split(';').first.trim() : '';
+  String get title {
+    if (names.isNotEmpty) return names.join(', ');
+    final base = fileName.replaceFirst(RegExp(r'\.json$'), '');
+    return base.contains(';') ? base.split(';').skip(1).join(';').trim() : base;
+  }
+}
+
+/// The homebrew repository's own index (`_generated/`), and where to fetch files.
+class HomebrewIndex {
+  final GitHubRepo repo;
+  final String ref;
+  final List<HomebrewFile> files;
+  HomebrewIndex(this.repo, this.ref, this.files);
+}
+
+/// Homebrew file properties the importer understands, and their labels.
+const homebrewKinds = {
+  'class': 'Classes',
+  'subclass': 'Subclasses',
+  'race': 'Species',
+  'background': 'Backgrounds',
+  'feat': 'Feats',
+  'spell': 'Spells',
+  'item': 'Items',
+};
+
 class GitHubImportException implements Exception {
   final String message;
   GitHubImportException(this.message);
@@ -60,6 +101,98 @@ class GitHubDownloader {
     }
     if (res.statusCode != 200) throw GitHubImportException('GitHub answered ${res.statusCode} for $url');
     return jsonDecode(body);
+  }
+
+  Uri _raw(GitHubRepo r, String ref, String path) =>
+      Uri(scheme: 'https', host: 'raw.githubusercontent.com', pathSegments: [r.owner, r.repo, ref, ...path.split('/')]);
+
+  Future<String> _ref(GitHubRepo r) async {
+    if (r.ref != null) return r.ref!;
+    final info = await _getJson(Uri.https('api.github.com', '/repos/${r.owner}/${r.repo}'));
+    if (info is! Map) throw GitHubImportException('Could not find the repository ${r.owner}/${r.repo} on GitHub.');
+    return info['default_branch']?.toString() ?? 'main';
+  }
+
+  Future<Object?> _getRawJson(Uri url) async {
+    final req = await _http.getUrl(url);
+    final res = await req.close();
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode != 200) return null;
+    return jsonDecode(body);
+  }
+
+  /// If the repository is laid out like the 5e.tools homebrew repository
+  /// (with a `_generated` index), returns its index of usable files.
+  Future<HomebrewIndex?> homebrewIndex(GitHubRepo r, {void Function(String)? onStatus}) async {
+    try {
+      onStatus?.call('Looking up ${r.owner}/${r.repo} on GitHub…');
+      final ref = await _ref(r);
+      final meta = await _getRawJson(_raw(r, ref, '_generated/index-meta.json'));
+      if (meta is! Map) return null;
+      onStatus?.call('Reading the homebrew index…');
+      final props = await _getRawJson(_raw(r, ref, '_generated/index-props.json'));
+      if (props is! Map) return null;
+      final kinds = <String, Set<String>>{};
+      for (final kind in [...homebrewKinds.keys, 'baseitem']) {
+        final files = props[kind];
+        if (files is! Map) continue;
+        for (final path in files.keys) {
+          (kinds[path.toString()] ??= {}).add(kind == 'baseitem' ? 'item' : kind);
+        }
+      }
+      final out = <HomebrewFile>[];
+      kinds.forEach((path, k) {
+        final m = meta[p.posix.basename(path)];
+        List<String> strings(Object? v) => v is List ? v.map((e) => e.toString()).toList() : const [];
+        out.add(
+          HomebrewFile(
+            path,
+            strings(m is Map ? m['n'] : null),
+            strings(m is Map ? m['a'] : null),
+            m is Map && (m['p'] == 1 || m['p'] == true),
+            k,
+          ),
+        );
+      });
+      out.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      return HomebrewIndex(r, ref, out);
+    } on SocketException catch (e) {
+      throw GitHubImportException('Could not reach GitHub: ${e.message}');
+    }
+  }
+
+  /// Downloads chosen homebrew files into [dest] and returns their paths.
+  Future<List<String>> downloadHomebrew(
+    HomebrewIndex index,
+    List<HomebrewFile> files,
+    Directory dest, {
+    void Function(String status)? onStatus,
+  }) async {
+    final out = <String>[];
+    var done = 0;
+    try {
+      Future<void> fetch(HomebrewFile f) async {
+        final file = File(p.joinAll([dest.path, ...f.path.split('/')]));
+        await file.parent.create(recursive: true);
+        final req = await _http.getUrl(_raw(index.repo, index.ref, f.path));
+        final res = await req.close();
+        if (res.statusCode != 200) throw GitHubImportException('Download of ${f.fileName} failed (${res.statusCode}).');
+        await res.pipe(file.openWrite());
+        out.add(file.path);
+        done++;
+        onStatus?.call('Downloading homebrew… $done of ${files.length} files');
+      }
+
+      for (var i = 0; i < files.length; i += 6) {
+        await Future.wait(files.skip(i).take(6).map(fetch));
+      }
+    } on SocketException catch (e) {
+      throw GitHubImportException('Could not reach GitHub: ${e.message}');
+    } finally {
+      _http.close();
+    }
+    out.sort();
+    return out;
   }
 
   /// Files and folders in one repository folder: name -> (type, download url).

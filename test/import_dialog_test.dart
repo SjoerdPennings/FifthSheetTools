@@ -1,6 +1,7 @@
 import 'package:dnd_sheet/app_state.dart';
 import 'package:dnd_sheet/data/fivetools_import.dart';
 import 'package:dnd_sheet/data/compendium.dart';
+import 'package:dnd_sheet/data/github_source.dart';
 import 'package:dnd_sheet/ui/sources_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,5 +55,35 @@ void main() {
     await tester.tap(find.text('Import'));
     await tester.pumpAndSettle();
     expect(result!.$1, {'XPHB', 'TDCSR'});
+  });
+
+  testWidgets('homebrew picker hides partnered files until switched on', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final index = HomebrewIndex(const GitHubRepo('o', 'r'), 'main', [
+      HomebrewFile('class/Kim; The Gunslinger.json', ['The Gunslinger'], ['GS'], false, {'class'}),
+      HomebrewFile("book/Darrington; Tal'Dorei Reborn.json", ["Tal'Dorei Reborn"], ['TDCSR'], true, {'race', 'subclass'}),
+    ]);
+    List<HomebrewFile>? result;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => result = await showDialog(context: context, builder: (_) => HomebrewPickerDialog(index: index)),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('The Gunslinger'), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, "Tal'Dorei Reborn  · Partnered"), findsNothing);
+    await tester.tap(find.textContaining('Show partnered content'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxListTile, "Tal'Dorei Reborn  · Partnered"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download 1'));
+    await tester.pumpAndSettle();
+    expect(result!.single.partnered, isTrue);
   });
 }
