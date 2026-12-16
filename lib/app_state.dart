@@ -136,7 +136,7 @@ class AppState extends ChangeNotifier {
   // ---------------- 5e.tools data ----------------
 
   /// File names worth reading when the user points at a 5e.tools data folder.
-  static bool _wanted(String rel) {
+  static bool wantedDataFile(String rel) {
     // Only the standard layout: top-level files plus the class/ and spells/
     // folders. Other folders (homebrew, other tools' data) are skipped.
     final r = rel.replaceAll('\\', '/').toLowerCase();
@@ -154,7 +154,7 @@ class AppState extends ChangeNotifier {
     if (await nested.exists()) dir = nested;
     final out = <String>[];
     await for (final f in dir.list(recursive: true, followLinks: false)) {
-      if (f is File && f.path.endsWith('.json') && _wanted(p.relative(f.path, from: dir.path))) {
+      if (f is File && f.path.endsWith('.json') && wantedDataFile(p.relative(f.path, from: dir.path))) {
         out.add(f.path);
       }
     }

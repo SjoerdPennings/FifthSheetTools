@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../app_state.dart';
 import '../data/compendium.dart';
+import '../data/github_source.dart';
 import '../data/source_names.dart';
 import 'widgets.dart';
 
@@ -16,12 +21,105 @@ class SourcesScreen extends StatefulWidget {
 
 class _SourcesScreenState extends State<SourcesScreen> {
   bool _busy = false;
+  String _status = 'Reading 5e.tools data…';
 
-  Future<void> _import({required bool folder}) async {
+  /// Asks for a GitHub link, downloads the data files, and returns their paths.
+  Future<List<String>?> _downloadFromGitHub() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ctrl = TextEditingController();
+    final repo = await showDialog<GitHubRepo>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final parsed = GitHubRepo.parse(ctrl.text);
+          return AlertDialog(
+            title: const Text('Import from GitHub'),
+            content: SizedBox(
+              width: 520,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Paste the link to a GitHub repository with 5e.tools data. You can also link to a branch '
+                    'or to the data folder itself.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: ctrl,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Repository link',
+                      hintText: 'https://github.com/owner/repository',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setLocal(() {}),
+                    onSubmitted: (_) {
+                      if (parsed != null) Navigator.pop(ctx, parsed);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    ctrl.text.trim().isEmpty
+                        ? 'Only the files the importer uses are downloaded (classes, species, backgrounds, feats, '
+                              'spells and items), and only to this device.'
+                        : parsed == null
+                        ? 'That doesn\'t look like a GitHub repository link.'
+                        : 'Will import from ${parsed.label}',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: parsed == null ? null : () => Navigator.pop(ctx, parsed),
+                child: const Text('Download'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (repo == null) return null;
+    setState(() {
+      _busy = true;
+      _status = 'Connecting to GitHub…';
+    });
+    final dest = Directory(
+      p.join((await getTemporaryDirectory()).path, 'dnd-sheet-github-${DateTime.now().millisecondsSinceEpoch}'),
+    );
+    try {
+      return await GitHubDownloader().download(
+        repo,
+        dest,
+        onStatus: (s) {
+          if (mounted) setState(() => _status = s);
+        },
+      );
+    } on GitHubImportException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message), duration: const Duration(seconds: 8)));
+      if (mounted) setState(() => _busy = false);
+      if (await dest.exists()) await dest.delete(recursive: true);
+      return null;
+    }
+  }
+
+  Future<void> _import({bool folder = false, bool github = false}) async {
     final state = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     List<String> paths;
-    if (folder) {
+    String? downloaded;
+    if (github) {
+      final got = await _downloadFromGitHub();
+      if (got == null) return;
+      paths = got;
+      if (got.isNotEmpty) {
+        // The temporary folder that holds the download (two levels up for class/ and spells/ files).
+        downloaded = got.map((f) => p.dirname(f)).reduce((a, b) => a.length <= b.length ? a : b);
+      }
+    } else if (folder) {
       final dir = await getDirectoryPath(confirmButtonText: 'Import');
       if (dir == null) return;
       setState(() => _busy = true);
@@ -46,7 +144,13 @@ class _SourcesScreenState extends State<SourcesScreen> {
       setState(() => _busy = true);
     }
     try {
+      setState(() => _status = 'Reading 5e.tools data…');
       final pending = await state.readFiveTools(paths);
+      // The downloaded copy is no longer needed once it has been read.
+      if (downloaded != null) {
+        final dir = Directory(downloaded);
+        if (await dir.exists()) await dir.delete(recursive: true);
+      }
       if (!mounted) return;
       setState(() => _busy = false);
       if (pending.pack.sourceCounts.isEmpty) {
@@ -145,7 +249,12 @@ class _SourcesScreenState extends State<SourcesScreen> {
                         OutlinedButton.icon(
                           icon: const Icon(Icons.description_outlined),
                           label: const Text('Import files…'),
-                          onPressed: _busy ? null : () => _import(folder: false),
+                          onPressed: _busy ? null : () => _import(),
+                        ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.cloud_download_outlined),
+                          label: const Text('Import from GitHub…'),
+                          onPressed: _busy ? null : () => _import(github: true),
                         ),
                       ],
                     ),
@@ -193,12 +302,12 @@ class _SourcesScreenState extends State<SourcesScreen> {
             ],
           ),
           if (_busy)
-            const Positioned.fill(
+            Positioned.fill(
               child: ColoredBox(
-                color: Color(0x55000000),
+                color: const Color(0x55000000),
                 child: Center(
                   child: Card(
-                    child: Padding(padding: EdgeInsets.all(24), child: Text('Reading 5e.tools data…')),
+                    child: Padding(padding: const EdgeInsets.all(24), child: Text(_status)),
                   ),
                 ),
               ),

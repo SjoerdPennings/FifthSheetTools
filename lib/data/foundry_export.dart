@@ -287,10 +287,7 @@ class FoundryExporter {
                 'types': [if (w.damageType.isNotEmpty) w.damageType.toLowerCase()],
               },
             },
-            'properties': [
-              for (final p in w.properties)
-                ?_weaponProperties[p.split('(').first.trim().toLowerCase()],
-            ],
+            'properties': [for (final p in w.properties) ?_weaponProperties[p.split('(').first.trim().toLowerCase()]],
             if (w.mastery.isNotEmpty) 'mastery': w.mastery.split(',').first.trim().toLowerCase(),
             if (range != null) 'range': {'value': int.parse(range[1]!), 'long': int.parse(range[2]!), 'units': 'ft'},
           }, flags: flags),
