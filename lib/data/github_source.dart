@@ -70,6 +70,37 @@ class HomebrewIndex {
   final String ref;
   final List<HomebrewFile> files;
   HomebrewIndex(this.repo, this.ref, this.files);
+
+  /// Reads the repository's `_generated/index-meta.json` and
+  /// `index-props.json`: every file (so whole books show up even when they
+  /// hold no character options), with what it contains that the importer reads.
+  static List<HomebrewFile> filesFrom(Map meta, Map props) {
+    final kinds = <String, Set<String>>{};
+    props.forEach((kind, files) {
+      if (files is! Map) return;
+      for (final path in files.keys) {
+        final set = kinds[path.toString()] ??= {};
+        final k = kind == 'baseitem' ? 'item' : kind.toString();
+        if (homebrewKinds.containsKey(k)) set.add(k);
+      }
+    });
+    List<String> strings(Object? v) => v is List ? v.map((e) => e.toString()).toList() : const [];
+    final out = <HomebrewFile>[];
+    kinds.forEach((path, k) {
+      final m = meta[p.posix.basename(path)];
+      out.add(
+        HomebrewFile(
+          path,
+          strings(m is Map ? m['n'] : null),
+          strings(m is Map ? m['a'] : null),
+          m is Map && (m['p'] == 1 || m['p'] == true),
+          k,
+        ),
+      );
+    });
+    out.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    return out;
+  }
 }
 
 /// Labels for the homebrew repository's folders.
@@ -152,33 +183,7 @@ class GitHubDownloader {
       onStatus?.call('Reading the homebrew index…');
       final props = await _getRawJson(_raw(r, ref, '_generated/index-props.json'));
       if (props is! Map) return null;
-      // Every file in the index (so whole books show up even when they hold
-      // no character options), with what it contains that the importer reads.
-      final kinds = <String, Set<String>>{};
-      props.forEach((kind, files) {
-        if (files is! Map) return;
-        for (final path in files.keys) {
-          final set = kinds[path.toString()] ??= {};
-          final k = kind == 'baseitem' ? 'item' : kind.toString();
-          if (homebrewKinds.containsKey(k)) set.add(k);
-        }
-      });
-      final out = <HomebrewFile>[];
-      kinds.forEach((path, k) {
-        final m = meta[p.posix.basename(path)];
-        List<String> strings(Object? v) => v is List ? v.map((e) => e.toString()).toList() : const [];
-        out.add(
-          HomebrewFile(
-            path,
-            strings(m is Map ? m['n'] : null),
-            strings(m is Map ? m['a'] : null),
-            m is Map && (m['p'] == 1 || m['p'] == true),
-            k,
-          ),
-        );
-      });
-      out.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-      return HomebrewIndex(r, ref, out);
+      return HomebrewIndex(r, ref, HomebrewIndex.filesFrom(meta, props));
     } on SocketException catch (e) {
       throw GitHubImportException('Could not reach GitHub: ${e.message}');
     }
