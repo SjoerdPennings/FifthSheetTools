@@ -129,7 +129,7 @@ class FiveToolsImporter {
   /// Adds one parsed JSON file. Returns how many recognised entries it had.
   int addFile(String fileName, Object? json) {
     if (json is! Map) {
-      warnings.add('$fileName: not a 5e.tools data file');
+      warnings.add('$fileName: not a data file from an external source');
       return 0;
     }
     final meta = json['_meta'];

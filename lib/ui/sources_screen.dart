@@ -22,7 +22,7 @@ class SourcesScreen extends StatefulWidget {
 
 class _SourcesScreenState extends State<SourcesScreen> {
   bool _busy = false;
-  String _status = 'Reading 5e.tools data…';
+  String _status = 'Reading data from external sources…';
 
   /// Asks for a GitHub link, downloads the data files (or, for the homebrew
   /// repository, the files the user picks), and returns their paths, the
@@ -44,7 +44,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Paste the link to a GitHub repository with 5e.tools data, or to the 5e.tools homebrew '
+                    'Paste the link to a GitHub repository with data from external sources, or to a homebrew '
                     'repository to choose homebrew from it. You can also link to a branch or a folder.',
                   ),
                   const SizedBox(height: 12),
@@ -214,16 +214,14 @@ class _SourcesScreenState extends State<SourcesScreen> {
       if (paths.isEmpty) {
         setState(() => _busy = false);
         messenger.showSnackBar(
-          const SnackBar(
-            content: Text('No 5e.tools data files found there. Pick the "data" folder of your 5e.tools copy.'),
-          ),
+          const SnackBar(content: Text('No usable data files found there. Pick the "data" folder of your copy.')),
         );
         return;
       }
     } else {
       final files = await openFiles(
         acceptedTypeGroups: const [
-          XTypeGroup(label: '5e.tools JSON', extensions: ['json']),
+          XTypeGroup(label: 'JSON data files', extensions: ['json']),
         ],
       );
       if (files.isEmpty) return;
@@ -231,7 +229,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
       setState(() => _busy = true);
     }
     try {
-      setState(() => _status = 'Reading 5e.tools data…');
+      setState(() => _status = 'Reading data from external sources…');
       final pending = await state.readFiveTools(paths);
       // The downloaded copy is no longer needed once it has been read.
       if (downloaded != null && await downloaded.exists()) await downloaded.delete(recursive: true);
@@ -419,8 +417,20 @@ class _SourcesScreenState extends State<SourcesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Card.filled(
+                      color: Theme.of(context).colorScheme.tertiaryContainer,
+                      child: const ListTile(
+                        leading: Icon(Icons.menu_book),
+                        title: Text('Only import books you own'),
+                        subtitle: Text(
+                          'Import rules only from books you have bought, physically or digitally. The built-in SRD '
+                          '5.2 is free to use.',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     const Text(
-                      'Add books you own from your own copy of the 5e.tools data. Pick the data folder, or '
+                      'Add books you own from external sources. Pick a data folder, a zip file, a GitHub link, or '
                       'individual files such as class/class-fighter.json, races.json, backgrounds.json, feats.json, '
                       'spells/spells-xphb.json, spells/sources.json, items-base.json and items.json.\n\n'
                       'Imported data is stored only on this device. Character files you export name the options '

@@ -55,8 +55,8 @@ Future<void> exportFoundry(BuildContext context, Character c) async {
           '- In the Actors sidebar, create a new Character actor (any name).\n'
           '- Right-click it and choose **Import Data**, then pick this file.\n\n'
           'The actor gets your ability scores, Hit Points, skills, coins, class levels, species, background, '
-          'feats, spells and equipment. Every item is tagged with its 5e.tools source, so **Plutonium** '
-          'recognises it and can supply the full rules text from your own 5e.tools data. '
+          'feats, spells and equipment. Every item is tagged with its source, so **Plutonium** '
+          'recognises it and can supply the full rules text from your external sources. '
           'Rules text from imported books is not written into the file.',
         ),
       ),
@@ -111,10 +111,16 @@ class HomeScreen extends StatelessWidget {
       applicationLegalese: 'For D&D 5th edition (2024 rules).',
       children: [
         const SizedBox(height: 16),
+        const Text(
+          'Only import books you own. Import rules from external sources only for books you have bought, '
+          'physically or digitally.',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
         Text(srd.attribution),
         const SizedBox(height: 12),
         const Text(
-          'Data you import from 5e.tools stays on this device. Exported character files '
+          'Data you import from external sources stays on this device. Exported character files '
           'only name the options a character uses, never their text.',
         ),
       ],
