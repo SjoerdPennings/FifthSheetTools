@@ -102,12 +102,21 @@ const partneredSourceNames = <String, String>{
   "WEL": "Where Evil Lives: The MCDM Book of Boss Battles",
 };
 
-/// How an imported book is grouped when importing.
-enum SourceKind { official, partnered, playtest }
+/// How a book is grouped: official books, partnered (third-party books
+/// sold with Wizards of the Coast), Unearthed Arcana playtests, homebrew.
+enum SourceKind { official, partnered, playtest, homebrew }
 
-SourceKind sourceKind(String source, [Set<String> markedPartnered = const {}]) {
+const sourceKindLabels = {
+  SourceKind.official: 'Official',
+  SourceKind.partnered: 'Partnered',
+  SourceKind.playtest: 'Unearthed Arcana',
+  SourceKind.homebrew: 'Homebrew',
+};
+
+SourceKind sourceKind(String source, [Set<String> markedPartnered = const {}, Set<String> markedHomebrew = const {}]) {
   if (isPlaytest(source)) return SourceKind.playtest;
   if (partneredSourceNames.containsKey(source) || markedPartnered.contains(source)) return SourceKind.partnered;
+  if (markedHomebrew.contains(source)) return SourceKind.homebrew;
   return SourceKind.official;
 }
 
@@ -122,7 +131,9 @@ String _words(String camel) => camel
 
 /// Full name for a source, preferring names read from the user's data.
 String sourceName(String source, [Map<String, String> known = const {}]) {
-  final n = known[source] ?? knownSourceNames[source] ?? partneredSourceNames[source];
+  // A stored name equal to the code itself is no name at all.
+  final stored = known[source] == source ? null : known[source];
+  final n = stored ?? knownSourceNames[source] ?? partneredSourceNames[source];
   if (n != null) return n;
   if (isPlaytest(source)) {
     final m = RegExp(r'^X?UA(\d{4})?(.*)$').firstMatch(source)!;
