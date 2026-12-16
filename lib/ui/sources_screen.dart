@@ -415,8 +415,6 @@ class _SourcesScreenState extends State<SourcesScreen> {
           ListView(
             padding: const EdgeInsets.all(8),
             children: [
-              _contentTypes(context, state),
-              _sourcebooks(context, state),
               Section(
                 title: 'Import',
                 child: Column(
@@ -498,6 +496,8 @@ class _SourcesScreenState extends State<SourcesScreen> {
                   ],
                 ),
               ),
+              _contentTypes(context, state),
+              _sourcebooks(context, state),
               Section(
                 title: 'Built in',
                 child: Column(
