@@ -1,4 +1,4 @@
-# Character Sheets
+# FifthSheetTools
 
 A Flutter app for making, managing and sharing D&D 5th edition (2024 rules)
 character sheets. Targets Linux and Windows now, Android later.
