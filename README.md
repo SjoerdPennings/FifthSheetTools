@@ -59,3 +59,24 @@ as a GitHub Release (`FifthSheetTools-linux-x64.tar.gz` and
 `FifthSheetTools-windows-x64.zip`). Pull requests into `main` get the same
 tests and builds as a check, without a release. The version comes from
 `pubspec.yaml`.
+
+## AI usage disclaimer
+
+Ever since I started using AI at work, I've been trying to learn to use it
+more effectively using this practice project. It's not meant to be a stable
+long-term project.
+
+Most of my hobbyist programming remains fully human-made (and usually not
+public on GitHub).
+
+Most of the code in this repository was written by an AI coding assistant
+(Claude, by Anthropic), working from my instructions and feedback. I decided
+what to build, tested the app, and reviewed the results, but not every line
+has been reviewed by hand. There is an automated test suite, yet bugs are
+possible. Please report anything that looks wrong.
+
+- **Game rules are not AI-generated.** The bundled rules come from the System
+  Reference Document 5.2.1 by Wizards of the Coast (CC-BY-4.0). Anything else
+  comes only from data you import yourself.
+- **The app itself uses no AI.** It runs entirely on your device and sends
+  nothing to AI services. Your characters and imported books stay local.
