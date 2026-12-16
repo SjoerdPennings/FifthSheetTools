@@ -528,6 +528,18 @@ class _SourcesScreenState extends State<SourcesScreen> {
   }
 }
 
+/// "Select all shown": ticks (or clears) every book the filters show right
+/// now; shows a dash when only some of them are ticked.
+Widget selectAllTile(int shown, int ticked, ValueChanged<bool> setAll) => CheckboxListTile(
+  dense: true,
+  contentPadding: EdgeInsets.zero,
+  controlAffinity: ListTileControlAffinity.leading,
+  tristate: true,
+  value: ticked == 0 ? false : (ticked == shown ? true : null),
+  onChanged: shown == 0 ? null : (_) => setAll(ticked < shown),
+  title: Text('Select all shown ($ticked of $shown)'),
+);
+
 /// Lets the user pick which books from the import to keep, and name it.
 /// Partnered (third-party) content and Unearthed Arcana playtest material
 /// each sit behind their own switch, off by default, and are stored as
@@ -609,8 +621,17 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
     if (_includeHomebrew) ..._homebrew.where(_keep.contains),
   };
 
+  /// The books currently listed: regular books plus the sections whose
+  /// switch is on.
+  List<String> get _shown => [
+    if (_includePartnered) ..._partnered,
+    if (_includeUa) ..._playtest,
+    if (_includeHomebrew) ..._homebrew,
+    ..._books,
+  ];
+
   void _setAll(bool on) => setState(() {
-    on ? _keep.addAll(_books) : _keep.removeAll(_books);
+    on ? _keep.addAll(_shown) : _keep.removeAll(_shown);
     _nameCtrl.text = _defaultName();
   });
 
@@ -654,6 +675,7 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
                     'or switch off on its own.',
               ),
             const Divider(),
+            selectAllTile(_shown.length, _shown.where(_keep.contains).length, _setAll),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
@@ -670,16 +692,7 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
                     _heading('Homebrew'),
                     for (final b in _homebrew) _tile(b),
                   ],
-                  if (_books.isNotEmpty) ...[
-                    Row(
-                      children: [
-                        Expanded(child: _heading('Books')),
-                        TextButton(onPressed: () => _setAll(true), child: const Text('All')),
-                        TextButton(onPressed: () => _setAll(false), child: const Text('None')),
-                      ],
-                    ),
-                    for (final b in _books) _tile(b),
-                  ],
+                  if (_books.isNotEmpty) ...[_heading('Books'), for (final b in _books) _tile(b)],
                 ],
               ),
             ),
@@ -786,6 +799,15 @@ class HomebrewPickerDialogState extends State<HomebrewPickerDialog> {
               ],
             ),
             const SizedBox(height: 4),
+            selectAllTile(
+              list.where((f) => f.usable).length,
+              list.where((f) => f.usable && _chosen.contains(f.path)).length,
+              (on) => setState(() {
+                for (final f in list.where((f) => f.usable)) {
+                  on ? _chosen.add(f.path) : _chosen.remove(f.path);
+                }
+              }),
+            ),
             Text('${list.length} books · ${chosen.length} chosen', style: t.bodySmall),
             Expanded(
               child: ListView.builder(
