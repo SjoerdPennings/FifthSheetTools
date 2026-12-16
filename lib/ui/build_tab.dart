@@ -497,7 +497,7 @@ class BuildTab extends StatelessWidget {
             onChanged: (v) => edit(() => c.toolProficiencies = v),
           ),
           const SizedBox(height: 12),
-          SyncedTextField(label: 'Languages', value: c.languages, onChanged: (v) => edit(() => c.languages = v)),
+          LanguagePicker(value: c.languages, onChanged: (v) => edit(() => c.languages = v)),
         ],
       ),
     );
@@ -553,7 +553,7 @@ class BuildTab extends StatelessWidget {
         const SizedBox(height: 12),
         SyncedTextField(label: 'Player', value: c.playerName, onChanged: (v) => edit(() => c.playerName = v)),
         const SizedBox(height: 12),
-        SyncedTextField(label: 'Alignment', value: c.alignment, onChanged: (v) => edit(() => c.alignment = v)),
+        AlignmentPicker(value: c.alignment, onChanged: (v) => edit(() => c.alignment = v)),
       ],
     ),
   );

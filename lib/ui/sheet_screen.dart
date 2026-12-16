@@ -419,6 +419,33 @@ class OverviewTab extends StatelessWidget {
     );
   }
 
+  /// Alignment, languages and tool proficiencies, which the Build tab edits.
+  Widget _about(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 100, child: Text(label, style: t.labelLarge)),
+          Expanded(child: Text(value.trim().isEmpty ? '—' : value)),
+        ],
+      ),
+    );
+    return Section(
+      title: 'Alignment & languages',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row('Alignment', c.alignment),
+          row('Languages', c.languages),
+          row('Tools', c.toolProficiencies),
+          Text('Change these on the Build tab.', style: t.bodySmall),
+        ],
+      ),
+    );
+  }
+
   Widget _counters(BuildContext context) {
     final list = s.classCounters;
     if (list.isEmpty) return const SizedBox.shrink();
@@ -471,7 +498,7 @@ class OverviewTab extends StatelessWidget {
       header: header,
       groups: [
         [_abilities(context), _hp(context)],
-        [_attacks(context), _counters(context)],
+        [_attacks(context), _counters(context), _about(context)],
         [_skills(context)],
       ],
     );

@@ -42,13 +42,27 @@ void main() {
     final c = Character(id: 'mira', name: 'Mira Thistledown', playerName: 'Sjoerd', alignment: 'Neutral Good')
       ..species = pick(d.species, 'Elf').ref
       ..background = pick(d.backgrounds, 'Sage').ref
-      ..classes.add(ClassLevel(ref: pick(d.classes, 'Wizard').ref, level: 5, subclass: d.subclassesFor(pick(d.classes, 'Wizard').id).first.ref))
+      ..classes.add(
+        ClassLevel(
+          ref: pick(d.classes, 'Wizard').ref,
+          level: 5,
+          subclass: d.subclassesFor(pick(d.classes, 'Wizard').id).first.ref,
+        ),
+      )
       ..baseScores.addAll({'str': 8, 'dex': 14, 'con': 13, 'int': 15, 'wis': 12, 'cha': 10})
       ..backgroundBonus.addAll({'int': 2, 'con': 1})
       ..skillProficiencies.addAll(['arcana', 'history', 'investigation', 'insight'])
       ..currency['gp'] = 42
       ..slotsUsed[0] = 1;
-    for (final (n, prepared) in [('Fire Bolt', true), ('Mage Hand', true), ('Magic Missile', true), ('Shield', true), ('Misty Step', true), ('Fireball', true), ('Detect Magic', false)]) {
+    for (final (n, prepared) in [
+      ('Fire Bolt', true),
+      ('Mage Hand', true),
+      ('Magic Missile', true),
+      ('Shield', true),
+      ('Misty Step', true),
+      ('Fireball', true),
+      ('Detect Magic', false),
+    ]) {
       final s = pick(d.spells, n);
       c.spells.add(KnownSpell(ref: s.ref, level: s.level, prepared: prepared));
     }
@@ -57,8 +71,11 @@ void main() {
     }
     c.currentHp = CharacterStats(c, d).maxHp - 6;
     state.addCharacter(c);
-    final f = Character(id: 'brok', name: 'Brok Ironfist', classes: [ClassLevel(ref: pick(d.classes, 'Fighter').ref, level: 3)])
-      ..species = pick(d.species, 'Dwarf').ref;
+    final f = Character(
+      id: 'brok',
+      name: 'Brok Ironfist',
+      classes: [ClassLevel(ref: pick(d.classes, 'Fighter').ref, level: 3)],
+    )..species = pick(d.species, 'Dwarf').ref;
     state.addCharacter(f);
     return state;
   }
@@ -69,14 +86,18 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(_loadFonts);
     final state = makeState();
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E1B1B))),
-      darkTheme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E1B1B), brightness: Brightness.dark)),
-      builder: (c, child) => AppScope(state: state, child: child!),
-      home: home,
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        themeMode: ThemeMode.dark,
+        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E1B1B))),
+        darkTheme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E1B1B), brightness: Brightness.dark),
+        ),
+        builder: (c, child) => AppScope(state: state, child: child!),
+        home: home,
+      ),
+    );
     await tester.pumpAndSettle();
     if (then != null) await then();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
