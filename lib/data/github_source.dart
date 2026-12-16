@@ -50,6 +50,12 @@ class HomebrewFile {
   HomebrewFile(this.path, this.names, this.sources, this.partnered, this.kinds);
 
   String get fileName => p.posix.basename(path);
+
+  /// The repository folder: book, adventure, collection, class, spell…
+  String get category => path.contains('/') ? path.split('/').first : '';
+
+  /// Whether it holds anything a character sheet can use.
+  bool get usable => kinds.isNotEmpty;
   String get author => fileName.contains(';') ? fileName.split(';').first.trim() : '';
   String get title {
     if (names.isNotEmpty) return names.join(', ');
@@ -65,6 +71,20 @@ class HomebrewIndex {
   final List<HomebrewFile> files;
   HomebrewIndex(this.repo, this.ref, this.files);
 }
+
+/// Labels for the homebrew repository's folders.
+const homebrewCategories = {
+  'book': 'Books',
+  'adventure': 'Adventures',
+  'collection': 'Collections',
+  'class': 'Classes',
+  'subclass': 'Subclasses',
+  'race': 'Species',
+  'background': 'Backgrounds',
+  'feat': 'Feats',
+  'spell': 'Spells',
+  'item': 'Items',
+};
 
 /// Homebrew file properties the importer understands, and their labels.
 const homebrewKinds = {
@@ -132,14 +152,17 @@ class GitHubDownloader {
       onStatus?.call('Reading the homebrew index…');
       final props = await _getRawJson(_raw(r, ref, '_generated/index-props.json'));
       if (props is! Map) return null;
+      // Every file in the index (so whole books show up even when they hold
+      // no character options), with what it contains that the importer reads.
       final kinds = <String, Set<String>>{};
-      for (final kind in [...homebrewKinds.keys, 'baseitem']) {
-        final files = props[kind];
-        if (files is! Map) continue;
+      props.forEach((kind, files) {
+        if (files is! Map) return;
         for (final path in files.keys) {
-          (kinds[path.toString()] ??= {}).add(kind == 'baseitem' ? 'item' : kind);
+          final set = kinds[path.toString()] ??= {};
+          final k = kind == 'baseitem' ? 'item' : kind.toString();
+          if (homebrewKinds.containsKey(k)) set.add(k);
         }
-      }
+      });
       final out = <HomebrewFile>[];
       kinds.forEach((path, k) {
         final m = meta[p.posix.basename(path)];

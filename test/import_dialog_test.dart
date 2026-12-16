@@ -64,6 +64,7 @@ void main() {
     final index = HomebrewIndex(const GitHubRepo('o', 'r'), 'main', [
       HomebrewFile('class/Kim; The Gunslinger.json', ['The Gunslinger'], ['GS'], false, {'class'}),
       HomebrewFile("book/Darrington; Tal'Dorei Reborn.json", ["Tal'Dorei Reborn"], ['TDCSR'], true, {'race', 'subclass'}),
+      HomebrewFile('creature/Someone; Monster Manual of Mayhem.json', ['Monster Manual of Mayhem'], ['MMM'], false, {}),
     ]);
     List<HomebrewFile>? result;
     await tester.pumpWidget(MaterialApp(
@@ -77,6 +78,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('The Gunslinger'), findsOneWidget);
+    expect(find.text('Classes (1)'), findsOneWidget); // grouped by category
+    expect(find.text('Monster Manual of Mayhem'), findsNothing); // nothing a character can use
     expect(find.widgetWithText(CheckboxListTile, "Tal'Dorei Reborn  · Partnered"), findsNothing);
     await tester.tap(find.textContaining('Show partnered content'));
     await tester.pumpAndSettle();
