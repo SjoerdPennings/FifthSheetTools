@@ -661,7 +661,11 @@ class _LevelUpScreenState extends State<LevelUpScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000),
-          child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: body()),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            // A fresh subtree per step, so each step starts scrolled to the top.
+            child: KeyedSubtree(key: ValueKey(_step), child: body()),
+          ),
         ),
       ),
       bottomNavigationBar: SafeArea(
