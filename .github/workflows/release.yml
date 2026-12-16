@@ -85,7 +85,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          # Android lint in this toolchain calls Java 21 APIs (List.removeLast); Java 17 crashes it.
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
