@@ -272,25 +272,20 @@ class AppState extends ChangeNotifier {
     final stamp = DateTime.now().millisecondsSinceEpoch;
     Set<String> of(SourceKind k) => books.where((b) => pending.pack.kindOf(b) == k).toSet();
     final groups = [
-      (of(SourceKind.official), 'import-$stamp', name, 'Imported from your own 5e.tools data.'),
+      (of(SourceKind.official), 'import-$stamp', name, 'Imported from external sources.'),
       (
         of(SourceKind.partnered),
         'import-$stamp-partnered',
         'Partnered content',
-        'Third-party content imported from your own 5e.tools data.',
+        'Third-party content imported from external sources.',
       ),
       (
         of(SourceKind.playtest),
         'import-$stamp-ua',
         'Unearthed Arcana (playtest)',
-        'Playtest material imported from your own 5e.tools data.',
+        'Playtest material imported from external sources.',
       ),
-      (
-        of(SourceKind.homebrew),
-        'import-$stamp-homebrew',
-        'Homebrew',
-        'Homebrew imported from 5e.tools homebrew files.',
-      ),
+      (of(SourceKind.homebrew), 'import-$stamp-homebrew', 'Homebrew', 'Homebrew imported from external sources.'),
     ];
     final saved = <SourcePack>[];
     for (final (set, id, packName, license) in groups) {

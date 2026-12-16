@@ -301,9 +301,7 @@ class GitHubDownloader {
         }
       }
       if (base == null || top == null) {
-        throw GitHubImportException(
-          'No 5e.tools data folder found in ${r.label}. Link to the repository or its "data" folder.',
-        );
+        throw GitHubImportException('No data folder found in ${r.label}. Link to the repository or its "data" folder.');
       }
 
       final wanted = <String, String>{}; // relative path -> download url
@@ -338,7 +336,7 @@ class GitHubDownloader {
         await res.pipe(file.openWrite());
         if (AppState.wantedDataFile(e.key)) out.add(file.path);
         done++;
-        onStatus?.call('Downloading 5e.tools data… $done of ${entries.length} files');
+        onStatus?.call('Downloading data from external sources… $done of ${entries.length} files');
       }
 
       for (var i = 0; i < entries.length; i += 6) {

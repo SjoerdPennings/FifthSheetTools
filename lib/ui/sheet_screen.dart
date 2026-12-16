@@ -445,7 +445,7 @@ class OverviewTab extends StatelessWidget {
               title: const Text('Some options are not in your game data'),
               subtitle: Text(
                 '${missing.map((r) => '${r.name} (${r.source})').join(', ')}. '
-                'Import the book from 5e.tools on the Game data screen to see their rules.',
+                'Import the book from external sources on the Game data screen to see their rules.',
               ),
             ),
           ),
