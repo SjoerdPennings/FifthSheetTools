@@ -662,6 +662,13 @@ class SourcePack {
   /// from choices by default.
   final Set<String> superseded;
 
+  /// Where an import came from, so it can be refreshed: for GitHub imports
+  /// {type: github, kind: data|homebrew, owner, repo, ref, path, sha,
+  /// files (homebrew paths), books (kept sources), importId}. Null otherwise.
+  final Map<String, dynamic>? origin;
+
+  SourcePack withOrigin(Map<String, dynamic>? o) => SourcePack.fromJson(toJson()..['origin'] = o, path: path);
+
   SourcePack({
     required this.info,
     this.classes = const [],
@@ -675,6 +682,7 @@ class SourcePack {
     this.partnered = const {},
     this.homebrew = const {},
     this.superseded = const {},
+    this.origin,
   });
 
   int get entryCount =>
@@ -709,6 +717,7 @@ class SourcePack {
       partnered: {...((j['partnered'] as List?) ?? []).map((e) => e.toString())},
       homebrew: {...((j['homebrew'] as List?) ?? []).map((e) => e.toString())},
       superseded: {...((j['superseded'] as List?) ?? []).map((e) => e.toString())},
+      origin: j['origin'] is Map ? Map<String, dynamic>.from(j['origin']) : null,
     );
   }
 
@@ -786,6 +795,7 @@ class SourcePack {
     if (partnered.isNotEmpty) 'partnered': partnered.toList(),
     if (homebrew.isNotEmpty) 'homebrew': homebrew.toList(),
     if (superseded.isNotEmpty) 'superseded': superseded.toList(),
+    if (origin != null) 'origin': origin,
   };
 }
 

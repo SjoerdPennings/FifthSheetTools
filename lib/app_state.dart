@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'data/compendium.dart';
 import 'data/fivetools_import.dart';
+import 'data/github_source.dart';
 import 'data/source_names.dart';
 import 'data/storage.dart';
 import 'models/character.dart';
@@ -23,7 +24,10 @@ class PendingImport {
   final SourcePack pack;
   final List<String> warnings;
   final int fileCount;
-  PendingImport(this.pack, this.warnings, this.fileCount);
+
+  /// Set for GitHub imports, so the import can be refreshed later.
+  Map<String, dynamic>? origin;
+  PendingImport(this.pack, this.warnings, this.fileCount, {this.origin});
 }
 
 class AppState extends ChangeNotifier {
@@ -290,19 +294,89 @@ class AppState extends ChangeNotifier {
     final saved = <SourcePack>[];
     for (final (set, id, packName, license) in groups) {
       if (set.isEmpty) continue;
-      saved.add(
-        await storage.savePack(
-          pending.pack.onlySources(
-            set,
-            info: SourceInfo(id: id, name: packName, license: '$license Stored on this device only.'),
-          ),
-        ),
+      final pack = pending.pack.onlySources(
+        set,
+        info: SourceInfo(id: id, name: packName, license: '$license Stored on this device only.'),
       );
+      final origin = pending.origin == null
+          ? null
+          : {...pending.origin!, 'importId': 'import-$stamp', 'books': set.toList()..sort()};
+      saved.add(await storage.savePack(pack.withOrigin(origin)));
     }
     imported.addAll(saved);
     _rebuild();
     notifyListeners();
     return saved;
+  }
+
+  /// Imports linked to a GitHub repository, grouped per import.
+  Map<String, List<SourcePack>> get linkedImports {
+    final out = <String, List<SourcePack>>{};
+    for (final p in imported) {
+      final id = p.origin?['importId']?.toString();
+      if (p.origin?['type'] == 'github' && id != null) (out[id] ??= []).add(p);
+    }
+    return out;
+  }
+
+  /// Checks every linked GitHub repository for new commits and re-imports
+  /// the same books (or homebrew files) from the ones that changed.
+  /// Returns the repositories that were updated and any problems.
+  Future<(List<String>, List<String>)> refreshLinked({void Function(String status)? onStatus}) async {
+    final updated = <String>[];
+    final problems = <String>[];
+    for (final group in linkedImports.values) {
+      final o = group.first.origin!;
+      final repo = GitHubRepo(
+        o['owner'].toString(),
+        o['repo'].toString(),
+        ref: o['ref']?.toString(),
+        path: o['path']?.toString() ?? '',
+      );
+      final label = '${repo.owner}/${repo.repo}';
+      final tmp = await Directory.systemTemp.createTemp('fst-refresh');
+      try {
+        onStatus?.call('Checking $label for updates…');
+        final downloader = GitHubDownloader();
+        final ref = repo.ref ?? await downloader.resolveRef(repo);
+        final sha = await downloader.latestSha(repo, ref);
+        if (sha == null || sha == o['sha']) continue;
+        final List<String> paths;
+        if (o['kind'] == 'homebrew') {
+          final files = [
+            for (final f in (o['files'] as List? ?? const []))
+              HomebrewFile(f.toString(), const [], const [], false, const {}),
+          ];
+          paths = await downloader.downloadHomebrew(HomebrewIndex(repo, ref, const []), files, tmp, onStatus: onStatus);
+        } else {
+          paths = await downloader.download(
+            GitHubRepo(repo.owner, repo.repo, ref: ref, path: repo.path),
+            tmp,
+            onStatus: onStatus,
+          );
+        }
+        onStatus?.call('Reading the update from $label…');
+        final pending = await readFiveTools(paths);
+        for (final old in group) {
+          final books = {...((old.origin!['books'] as List?) ?? const []).map((e) => e.toString())};
+          final fresh = pending.pack.onlySources(books, info: old.info).withOrigin({...old.origin!, 'sha': sha});
+          final saved = await storage.savePack(fresh);
+          imported[imported.indexOf(old)] = saved;
+        }
+        updated.add(label);
+      } on GitHubImportException catch (e) {
+        problems.add('$label: ${e.message}');
+      } catch (e) {
+        problems.add('$label: $e');
+      } finally {
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      }
+    }
+    if (updated.isNotEmpty) {
+      _rebuild();
+      notifyListeners();
+    }
+    return (updated, problems);
   }
 
   Future<void> removePack(SourcePack pack) async {
