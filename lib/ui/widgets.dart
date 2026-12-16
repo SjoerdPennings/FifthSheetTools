@@ -510,3 +510,108 @@ class _EntryBrowserState<T extends Entry> extends State<EntryBrowser<T>> {
     );
   }
 }
+
+const alignments = [
+  'Lawful Good', 'Neutral Good', 'Chaotic Good', //
+  'Lawful Neutral', 'Neutral', 'Chaotic Neutral',
+  'Lawful Evil', 'Neutral Evil', 'Chaotic Evil', 'Unaligned',
+];
+
+/// Alignment as a dropdown; an older free-text value is kept as an option.
+class AlignmentPicker extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  const AlignmentPicker({super.key, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final options = [...alignments, if (value.isNotEmpty && !alignments.contains(value)) value];
+    return InputDecorator(
+      decoration: const InputDecoration(labelText: 'Alignment', border: OutlineInputBorder()),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          isDense: true,
+          isExpanded: true,
+          value: value.isEmpty ? null : value,
+          hint: const Text('Choose an alignment'),
+          items: [for (final a in options) DropdownMenuItem(value: a, child: Text(a))],
+          onChanged: (v) => onChanged(v ?? ''),
+        ),
+      ),
+    );
+  }
+}
+
+/// 2024 Player's Handbook languages.
+const standardLanguages = [
+  'Common', 'Common Sign Language', 'Draconic', 'Dwarvish', 'Elvish', //
+  'Giant', 'Gnomish', 'Goblin', 'Halfling', 'Orc',
+];
+const rareLanguages = [
+  'Abyssal', 'Celestial', 'Deep Speech', 'Druidic', 'Infernal', //
+  'Primal', 'Sylvan', "Thieves' Cant", 'Undercommon',
+];
+
+/// Languages as tappable chips (standard, then rare), plus any others typed
+/// in. Stored as a comma-separated list.
+class LanguagePicker extends StatefulWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  const LanguagePicker({super.key, required this.value, required this.onChanged});
+
+  static List<String> split(String v) => v.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+  @override
+  State<LanguagePicker> createState() => _LanguagePickerState();
+}
+
+class _LanguagePickerState extends State<LanguagePicker> {
+  late bool _showRare = LanguagePicker.split(widget.value).any(rareLanguages.contains);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final known = LanguagePicker.split(widget.value);
+    final others = known.where((l) => !standardLanguages.contains(l) && !rareLanguages.contains(l)).join(', ');
+    void toggle(String l, bool on) {
+      final list = [...known];
+      on ? list.add(l) : list.remove(l);
+      widget.onChanged(list.join(', '));
+    }
+
+    Widget chips(List<String> langs) => Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final l in langs)
+          FilterChip(label: Text(l), selected: known.contains(l), onSelected: (on) => toggle(l, on)),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Languages', style: t.titleSmall),
+        const SizedBox(height: 6),
+        chips(standardLanguages),
+        TextButton(
+          onPressed: () => setState(() => _showRare = !_showRare),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(_showRare ? 'Hide rare languages' : 'Show rare languages'),
+          ),
+        ),
+        if (_showRare) chips(rareLanguages),
+        const SizedBox(height: 8),
+        SyncedTextField(
+          label: 'Other languages (comma-separated)',
+          value: others,
+          onChanged: (v) {
+            final listed = known.where((l) => standardLanguages.contains(l) || rareLanguages.contains(l));
+            widget.onChanged([...listed, ...LanguagePicker.split(v)].join(', '));
+          },
+        ),
+      ],
+    );
+  }
+}
