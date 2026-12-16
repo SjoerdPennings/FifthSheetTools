@@ -80,3 +80,9 @@ possible. Please report anything that looks wrong.
   comes only from data you import yourself.
 - **The app itself uses no AI.** It runs entirely on your device and sends
   nothing to AI services. Your characters and imported books stay local.
+
+GitHub imports stay linked to their repository: the app checks them for new
+commits when it starts and with **Check for updates** on the Game data screen,
+and re-imports the same books from any repository that changed. The workflow
+also builds an Android APK (`FifthSheetTools-android.apk`, signed with the
+debug key, for installing yourself).
