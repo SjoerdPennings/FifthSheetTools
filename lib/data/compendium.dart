@@ -5,6 +5,8 @@
 /// format (see tool/build_srd.py and fivetools_import.dart).
 library;
 
+import 'source_names.dart';
+
 List<String> _strings(Object? v) => (v as List?)?.map((e) => e.toString()).toList() ?? const [];
 
 String _str(Object? v) => v?.toString() ?? '';
@@ -650,6 +652,11 @@ class SourcePack {
   /// Sources the data itself marks as partnered (third-party) content.
   final Set<String> partnered;
 
+  /// Sources from homebrew files (they describe themselves in `_meta`).
+  final Set<String> homebrew;
+
+  SourceKind kindOf(String source) => sourceKind(source, partnered, homebrew);
+
   /// Ids of entries replaced by a newer printing (e.g. a 2014 spell that has
   /// a 2024 version). They still work for existing characters but are hidden
   /// from choices by default.
@@ -666,6 +673,7 @@ class SourcePack {
     this.path,
     this.bookNames = const {},
     this.partnered = const {},
+    this.homebrew = const {},
     this.superseded = const {},
   });
 
@@ -699,6 +707,7 @@ class SourcePack {
       path: path,
       bookNames: ((j['bookNames'] as Map?) ?? {}).map((k, v) => MapEntry(k.toString(), v.toString())),
       partnered: {...((j['partnered'] as List?) ?? []).map((e) => e.toString())},
+      homebrew: {...((j['homebrew'] as List?) ?? []).map((e) => e.toString())},
       superseded: {...((j['superseded'] as List?) ?? []).map((e) => e.toString())},
     );
   }
@@ -735,6 +744,7 @@ class SourcePack {
       items: items.where(k).toList(),
       bookNames: {for (final s in keep) s: bookNames[s] ?? s},
       partnered: partnered.intersection(keep),
+      homebrew: homebrew.intersection(keep),
       superseded: {
         for (final id in superseded)
           if (keep.any((s) => id.endsWith('|${s.toLowerCase()}'))) id,
@@ -774,6 +784,7 @@ class SourcePack {
     'items': items.map((e) => e.toJson()).toList(),
     if (bookNames.isNotEmpty) 'bookNames': bookNames,
     if (partnered.isNotEmpty) 'partnered': partnered.toList(),
+    if (homebrew.isNotEmpty) 'homebrew': homebrew.toList(),
     if (superseded.isNotEmpty) 'superseded': superseded.toList(),
   };
 }

@@ -33,7 +33,8 @@ class AppState extends ChangeNotifier {
   List<Character> characters;
   late Compendium data;
 
-  AppState(this.storage, this.srd, this.imported, this.characters) {
+  AppState(this.storage, this.srd, this.imported, this.characters, {Map<String, dynamic>? settings})
+    : settings = settings ?? {} {
     _rebuild();
   }
 
@@ -43,15 +44,63 @@ class AppState extends ChangeNotifier {
     final srd = SourcePack.fromJson(jsonDecode(raw), builtIn: true);
     final packs = await storage.loadPacks();
     final chars = await storage.loadCharacters();
-    return AppState(storage, srd, packs, chars);
+    return AppState(storage, srd, packs, chars, settings: await storage.loadSettings());
   }
 
   List<SourcePack> get packs => [srd, ...imported];
 
+  /// Device settings: which content types and sourcebooks are turned off.
+  final Map<String, dynamic> settings;
+
+  Set<String> _setting(String key) => {...((settings[key] as List?) ?? const []).map((e) => e.toString())};
+
+  /// Content types turned off on the Game data screen.
+  Set<SourceKind> get disabledKinds => {
+    for (final n in _setting('disabledKinds')) ...SourceKind.values.where((k) => k.name == n),
+  };
+
+  /// Sourcebooks (by source id) turned off on the Game data screen.
+  Set<String> get disabledSources => _setting('disabledSources');
+
+  bool isKindEnabled(SourceKind k) => !disabledKinds.contains(k);
+
+  bool isSourceEnabled(SourcePack pack, String source) =>
+      !disabledSources.contains(source) && isKindEnabled(pack.kindOf(source));
+
+  void setKindEnabled(SourceKind k, bool on) {
+    final set = disabledKinds;
+    on ? set.remove(k) : set.add(k);
+    settings['disabledKinds'] = [for (final x in set) x.name];
+    _saveSettingsAndRebuild();
+  }
+
+  void setSourceEnabled(String source, bool on) {
+    final set = disabledSources;
+    on ? set.remove(source) : set.add(source);
+    settings['disabledSources'] = set.toList()..sort();
+    _saveSettingsAndRebuild();
+  }
+
+  void _saveSettingsAndRebuild() {
+    storage.saveSettings(settings);
+    _rebuild();
+    notifyListeners();
+  }
+
   void _rebuild() {
     imported.sort((a, b) => a.info.name.compareTo(b.info.name));
     characters.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    data = Compendium(packs);
+    // Only books that are switched on feed the choices and the sheets.
+    data = Compendium([
+      for (final pack in packs)
+        if (pack.bookSources.every((s) => isSourceEnabled(pack, s)))
+          pack
+        else
+          pack.onlySources({
+            for (final s in pack.bookSources)
+              if (isSourceEnabled(pack, s)) s,
+          }, info: pack.info),
+    ]);
   }
 
   Character? character(String id) {
@@ -179,7 +228,10 @@ class AppState extends ChangeNotifier {
       final pack = SourcePack.fromJson(
         built.toJson()
           ..['bookNames'] = names
-          ..['partnered'] = importer.metaPartnered.toList(),
+          ..['partnered'] = importer.metaPartnered.toList()
+          // Files that describe their own sources in _meta are homebrew; the
+          // official 5e.tools data does not.
+          ..['homebrew'] = importer.metaNames.keys.where((s) => !importer.metaPartnered.contains(s)).toList(),
       );
       return PendingImport(pack, importer.warnings, paths.length);
     });
@@ -218,7 +270,7 @@ class AppState extends ChangeNotifier {
   /// material are kept as separate packs so each can be removed on its own.
   Future<List<SourcePack>> commitImport(PendingImport pending, Set<String> books, String name) async {
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    Set<String> of(SourceKind k) => books.where((b) => sourceKind(b, pending.pack.partnered) == k).toSet();
+    Set<String> of(SourceKind k) => books.where((b) => pending.pack.kindOf(b) == k).toSet();
     final groups = [
       (of(SourceKind.official), 'import-$stamp', name, 'Imported from your own 5e.tools data.'),
       (
@@ -232,6 +284,12 @@ class AppState extends ChangeNotifier {
         'import-$stamp-ua',
         'Unearthed Arcana (playtest)',
         'Playtest material imported from your own 5e.tools data.',
+      ),
+      (
+        of(SourceKind.homebrew),
+        'import-$stamp-homebrew',
+        'Homebrew',
+        'Homebrew imported from 5e.tools homebrew files.',
       ),
     ];
     final saved = <SourcePack>[];

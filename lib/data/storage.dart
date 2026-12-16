@@ -32,11 +32,24 @@ class Storage {
   static String _safe(String id) => id.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
 
   /// Writes through a temporary file so a crash never leaves half a file.
-  static Future<void> _writeAtomic(File f, String content) async {
-    await f.parent.create(recursive: true);
-    final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(content, flush: true);
-    await tmp.rename(f.path);
+  /// Writes waiting per file, so quick successive saves (a character being
+  /// edited, switches being flipped) land in order and never share a
+  /// temporary file.
+  static final Map<String, Future<void>> _queue = {};
+
+  static Future<void> _writeAtomic(File f, String content) {
+    final previous = _queue[f.path] ?? Future<void>.value();
+    final next = previous.catchError((_) {}).then((_) async {
+      await f.parent.create(recursive: true);
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(content, flush: true);
+      await tmp.rename(f.path);
+    });
+    _queue[f.path] = next;
+    next.whenComplete(() {
+      if (identical(_queue[f.path], next)) _queue.remove(f.path);
+    }).ignore();
+    return next;
   }
 
   Future<List<Character>> loadCharacters() async {
@@ -62,6 +75,17 @@ class Storage {
     final f = File(p.join(_characters.path, '${_safe(id)}.json'));
     if (await f.exists()) await f.delete();
   }
+
+  File get _settings => File(p.join(root.path, 'settings.json'));
+
+  Future<Map<String, dynamic>> loadSettings() async {
+    try {
+      if (await _settings.exists()) return Map<String, dynamic>.from(jsonDecode(await _settings.readAsString()));
+    } catch (_) {}
+    return {};
+  }
+
+  Future<void> saveSettings(Map<String, dynamic> s) => _writeAtomic(_settings, jsonEncode(s));
 
   Future<List<SourcePack>> loadPacks() async {
     final out = <SourcePack>[];

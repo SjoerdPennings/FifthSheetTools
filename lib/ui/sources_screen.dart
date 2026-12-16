@@ -26,7 +26,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
   /// Asks for a GitHub link, downloads the data files (or, for the homebrew
   /// repository, the files the user picks), and returns their paths, the
   /// temporary folder, and whether partnered files were picked.
-  Future<(List<String>, Directory, bool)?> _downloadFromGitHub() async {
+  Future<(List<String>, Directory, bool, bool)?> _downloadFromGitHub() async {
     final messenger = ScaffoldMessenger.of(context);
     final ctrl = TextEditingController();
     final repo = await showDialog<GitHubRepo>(
@@ -110,9 +110,9 @@ class _SourcesScreenState extends State<SourcesScreen> {
         if (chosen == null || chosen.isEmpty) return null;
         setState(() => _busy = true);
         final paths = await downloader.downloadHomebrew(index, chosen, dest, onStatus: status);
-        return (paths, dest, chosen.any((f) => f.partnered));
+        return (paths, dest, chosen.any((f) => f.partnered), chosen.any((f) => !f.partnered));
       }
-      return (await downloader.download(repo, dest, onStatus: status), dest, false);
+      return (await downloader.download(repo, dest, onStatus: status), dest, false, false);
     } on GitHubImportException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message), duration: const Duration(seconds: 8)));
       if (mounted) setState(() => _busy = false);
@@ -127,10 +127,11 @@ class _SourcesScreenState extends State<SourcesScreen> {
     List<String> paths;
     Directory? downloaded;
     var pickedPartnered = false;
+    var pickedHomebrew = false;
     if (github) {
       final got = await _downloadFromGitHub();
       if (got == null) return;
-      (paths, downloaded, pickedPartnered) = got;
+      (paths, downloaded, pickedPartnered, pickedHomebrew) = got;
     } else if (folder) {
       final dir = await getDirectoryPath(confirmButtonText: 'Import');
       if (dir == null) return;
@@ -168,7 +169,8 @@ class _SourcesScreenState extends State<SourcesScreen> {
       }
       final choice = await showDialog<(Set<String>, String)>(
         context: context,
-        builder: (_) => ChooseBooksDialog(pending: pending, includePartnered: pickedPartnered),
+        builder: (_) =>
+            ChooseBooksDialog(pending: pending, includePartnered: pickedPartnered, includeHomebrew: pickedHomebrew),
       );
       if (choice == null) return;
       setState(() => _busy = true);
@@ -210,6 +212,123 @@ class _SourcesScreenState extends State<SourcesScreen> {
     if (p.items.isNotEmpty) '${p.items.length} items',
   ].join(', ');
 
+  String _tableQuery = '';
+
+  /// Switches for whole content types; turning one off hides all its books.
+  Widget _contentTypes(BuildContext context, AppState state) {
+    int books(SourceKind k) => {
+      for (final p in state.packs)
+        for (final s in p.sourceCounts.keys)
+          if (p.kindOf(s) == k) s,
+    }.length;
+    Widget tile(SourceKind k, String title, String help) {
+      final n = books(k);
+      return SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: state.isKindEnabled(k),
+        onChanged: n == 0 ? null : (v) => state.setKindEnabled(k, v),
+        title: Text('$title ($n ${n == 1 ? 'book' : 'books'})'),
+        subtitle: Text(n == 0 ? 'None imported.' : help),
+      );
+    }
+
+    return Section(
+      title: 'Content types',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          tile(SourceKind.partnered, 'Partnered content', 'Third-party books sold with Wizards of the Coast.'),
+          tile(SourceKind.playtest, 'Unearthed Arcana', 'Playtest options and rules that are not final.'),
+          tile(SourceKind.homebrew, 'Homebrew', 'Fan-made content from homebrew files.'),
+          Text(
+            'Switched-off content stays on this device but is left out of every list and of character sheets.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Every sourcebook, with a switch to leave it out of the choices.
+  Widget _sourcebooks(BuildContext context, AppState state) {
+    final t = Theme.of(context).textTheme;
+    final q = _tableQuery.toLowerCase();
+    final rows =
+        <(SourcePack, String, int)>[
+          for (final p in state.packs)
+            for (final e in p.sourceCounts.entries) (p, e.key, e.value),
+        ]..sort(
+          (a, b) =>
+              sourceName(a.$2, a.$1.bookNames).toLowerCase().compareTo(sourceName(b.$2, b.$1.bookNames).toLowerCase()),
+        );
+    final visible = rows
+        .where(
+          (r) =>
+              q.isEmpty || sourceName(r.$2, r.$1.bookNames).toLowerCase().contains(q) || r.$2.toLowerCase().contains(q),
+        )
+        .toList();
+    final on = rows.where((r) => state.isSourceEnabled(r.$1, r.$2)).length;
+    return Section(
+      title: 'Sourcebooks · $on of ${rows.length} on',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Search books',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            onChanged: (v) => setState(() => _tableQuery = v),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columnSpacing: 20,
+              headingTextStyle: t.labelLarge,
+              columns: const [
+                DataColumn(label: Text('On')),
+                DataColumn(label: Text('Book')),
+                DataColumn(label: Text('Code')),
+                DataColumn(label: Text('Type')),
+                DataColumn(label: Text('Entries'), numeric: true),
+                DataColumn(label: Text('Imported as')),
+              ],
+              rows: [
+                for (final (pack, source, count) in visible)
+                  () {
+                    final kind = pack.kindOf(source);
+                    final kindOn = state.isKindEnabled(kind);
+                    final enabled = state.isSourceEnabled(pack, source);
+                    final muted = enabled ? null : TextStyle(color: Theme.of(context).disabledColor);
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Tooltip(
+                            message: kindOn ? '' : 'Turn on ${sourceKindLabels[kind]} above to use this book',
+                            child: Switch(
+                              value: enabled,
+                              onChanged: kindOn ? (v) => state.setSourceEnabled(source, v) : null,
+                            ),
+                          ),
+                        ),
+                        DataCell(Text(sourceName(source, pack.bookNames), style: muted)),
+                        DataCell(Text(source, style: muted)),
+                        DataCell(Text(sourceKindLabels[kind]!, style: muted)),
+                        DataCell(Text('$count', style: muted)),
+                        DataCell(Text(pack.info.builtIn ? 'Built in' : pack.info.name, style: muted)),
+                      ],
+                    );
+                  }(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -221,20 +340,10 @@ class _SourcesScreenState extends State<SourcesScreen> {
           ListView(
             padding: const EdgeInsets.all(8),
             children: [
+              _contentTypes(context, state),
+              _sourcebooks(context, state),
               Section(
-                title: 'Built in',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(state.srd.info.name, style: t.titleMedium),
-                    Text(_counts(state.srd)),
-                    const SizedBox(height: 8),
-                    Text(state.srd.info.attribution, style: t.bodySmall),
-                  ],
-                ),
-              ),
-              Section(
-                title: 'Imported on this device',
+                title: 'Import',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -279,15 +388,16 @@ class _SourcesScreenState extends State<SourcesScreen> {
                             for (final (kind, label) in const [
                               (SourceKind.partnered, 'Partnered'),
                               (SourceKind.playtest, 'Playtest'),
+                              (SourceKind.homebrew, 'Homebrew'),
                             ])
-                              if (p.bookSources.any((s) => sourceKind(s, p.partnered) == kind)) ...[
+                              if (p.sourceCounts.keys.any((s) => p.kindOf(s) == kind)) ...[
                                 const SizedBox(width: 8),
                                 Chip(label: Text(label), visualDensity: VisualDensity.compact),
                               ],
                           ],
                         ),
                         subtitle: Text(
-                          '${(p.bookSources.toList()..sort()).map((s) => sourceName(s, p.bookNames)).join(', ')}\n${_counts(p)}',
+                          '${(p.sourceCounts.keys.toList()..sort()).map((s) => sourceName(s, p.bookNames)).join(', ')}\n${_counts(p)}',
                         ),
                         isThreeLine: true,
                         trailing: IconButton(
@@ -305,6 +415,18 @@ class _SourcesScreenState extends State<SourcesScreen> {
                           },
                         ),
                       ),
+                  ],
+                ),
+              ),
+              Section(
+                title: 'Built in',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(state.srd.info.name, style: t.titleMedium),
+                    Text(_counts(state.srd)),
+                    const SizedBox(height: 8),
+                    Text(state.srd.info.attribution, style: t.bodySmall),
                   ],
                 ),
               ),
@@ -337,7 +459,15 @@ class ChooseBooksDialog extends StatefulWidget {
   /// Start with partnered content switched on (e.g. when the user already
   /// picked partnered homebrew files).
   final bool includePartnered;
-  const ChooseBooksDialog({super.key, required this.pending, this.includePartnered = false});
+
+  /// Start with homebrew switched on (when the user picked homebrew files).
+  final bool includeHomebrew;
+  const ChooseBooksDialog({
+    super.key,
+    required this.pending,
+    this.includePartnered = false,
+    this.includeHomebrew = false,
+  });
 
   @override
   State<ChooseBooksDialog> createState() => ChooseBooksDialogState();
@@ -348,14 +478,16 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
   late final Map<String, String> _names = widget.pending.pack.bookNames;
   String _name(String s) => sourceName(s, _names);
   List<String> _of(SourceKind k) =>
-      _counts.keys.where((s) => sourceKind(s, widget.pending.pack.partnered) == k).toList()
+      _counts.keys.where((s) => widget.pending.pack.kindOf(s) == k).toList()
         ..sort((a, b) => _name(a).toLowerCase().compareTo(_name(b).toLowerCase()));
   late final List<String> _books = _of(SourceKind.official);
   late final List<String> _partnered = _of(SourceKind.partnered);
   late final List<String> _playtest = _of(SourceKind.playtest);
-  late final Set<String> _keep = {..._books, ..._partnered, ..._playtest};
+  late final List<String> _homebrew = _of(SourceKind.homebrew);
+  late final Set<String> _keep = {..._books, ..._partnered, ..._playtest, ..._homebrew};
   late bool _includePartnered = widget.includePartnered;
   bool _includeUa = false;
+  late bool _includeHomebrew = widget.includeHomebrew;
   late final TextEditingController _nameCtrl = TextEditingController(text: _defaultName());
 
   String _defaultName() {
@@ -395,6 +527,7 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
     ..._books.where(_keep.contains),
     if (_includePartnered) ..._partnered.where(_keep.contains),
     if (_includeUa) ..._playtest.where(_keep.contains),
+    if (_includeHomebrew) ..._homebrew.where(_keep.contains),
   };
 
   void _setAll(bool on) => setState(() {
@@ -432,6 +565,15 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
                 'Playtest options and rules that are not final and may conflict with published books. '
                     'Stored as a separate "Unearthed Arcana (playtest)" entry you can remove on its own.',
               ),
+            if (_homebrew.isNotEmpty)
+              _switch(
+                _homebrew,
+                _includeHomebrew,
+                (v) => _includeHomebrew = v,
+                'Also import homebrew',
+                'Fan-made content from homebrew files. Stored as a separate "Homebrew" entry you can remove '
+                    'or switch off on its own.',
+              ),
             const Divider(),
             Flexible(
               child: ListView(
@@ -444,6 +586,10 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
                   if (_includeUa && _playtest.isNotEmpty) ...[
                     _heading('Unearthed Arcana'),
                     for (final b in _playtest) _tile(b),
+                  ],
+                  if (_includeHomebrew && _homebrew.isNotEmpty) ...[
+                    _heading('Homebrew'),
+                    for (final b in _homebrew) _tile(b),
                   ],
                   if (_books.isNotEmpty) ...[
                     Row(
