@@ -432,14 +432,26 @@ class OverviewTab extends StatelessWidget {
         ],
       ),
     );
+    // Armor and weapon training come from the first class; later classes
+    // add only part of theirs when multiclassing.
+    final cls = s.primaryClass;
+    final saves = abilities.where(s.saveProficiencies.contains).map((a) => abilityNames[a]!).join(', ');
+    final trained = [
+      for (final sk in skills.keys)
+        if (c.skillProficiencies.contains(sk)) titleCase(sk) + (c.expertise.contains(sk) ? ' (expertise)' : ''),
+    ].join(', ');
     return Section(
-      title: 'Alignment & languages',
+      title: 'Proficiencies & languages',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           row('Alignment', c.alignment),
           row('Languages', c.languages),
+          row('Armor', cls?.armor ?? ''),
+          row('Weapons', cls?.weapons ?? ''),
           row('Tools', c.toolProficiencies),
+          row('Saves', saves),
+          row('Skills', trained),
           Text('Change these on the Build tab.', style: t.bodySmall),
         ],
       ),
