@@ -106,7 +106,7 @@ class HomeScreen extends StatelessWidget {
     final srd = AppScope.of(context).srd.info;
     showAboutDialog(
       context: context,
-      applicationName: 'Character Sheets',
+      applicationName: 'FifthSheetTools',
       applicationVersion: '0.1.0',
       applicationLegalese: 'For D&D 5th edition (2024 rules).',
       children: [

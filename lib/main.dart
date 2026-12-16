@@ -32,7 +32,7 @@ class _SheetAppState extends State<SheetApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Character Sheets',
+      title: 'FifthSheetTools',
       debugShowCheckedModeBanner: false,
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),
