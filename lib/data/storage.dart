@@ -20,10 +20,23 @@ class Storage {
 
   static Future<Storage> open() async {
     final dir = await getApplicationSupportDirectory();
+    await _migrateFrom(Directory(p.join(dir.parent.path, 'com.circlewise.dnd_sheet')), dir);
     final s = Storage(dir);
     await s._characters.create(recursive: true);
     await s._sources.create(recursive: true);
     return s;
+  }
+
+  /// Copies data saved under the app's old ID (com.circlewise.dnd_sheet)
+  /// into the new folder the first time the renamed app starts.
+  static Future<void> _migrateFrom(Directory old, Directory dir) async {
+    if (!await old.exists() || await Directory(p.join(dir.path, 'characters')).exists()) return;
+    await for (final e in old.list(recursive: true)) {
+      if (e is! File) continue;
+      final target = File(p.join(dir.path, p.relative(e.path, from: old.path)));
+      await target.parent.create(recursive: true);
+      await e.copy(target.path);
+    }
   }
 
   Directory get _characters => Directory(p.join(root.path, 'characters'));

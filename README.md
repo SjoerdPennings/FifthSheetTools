@@ -21,7 +21,7 @@ The app lands in `build/linux/x64/release/bundle/`.
   repository link; only the needed files are downloaded) and keep only the
   books you own. Imports are converted by `lib/data/fivetools_import.dart` and
   stored in the app's support folder on this device only
-  (`~/.local/share/com.circlewise.dnd_sheet/sources/` on Linux).
+  (`~/.local/share/com.fifthsheettools.sheet/sources/` on Linux).
 
 ## Sharing characters
 
@@ -49,3 +49,34 @@ written into the file.
 
 To check an export against a local Foundry install (core document schema and
 the dnd5e data models): `node tool/foundry_validate.mjs <file>`.
+
+## Branches and releases
+
+Day-to-day work goes to `development`. Merging `development` into `main`
+starts the **Release builds** workflow (`.github/workflows/release.yml`) on
+GitHub Actions: it runs the tests, builds Linux and Windows, and publishes both
+as a GitHub Release (`FifthSheetTools-linux-x64.tar.gz` and
+`FifthSheetTools-windows-x64.zip`). Pull requests into `main` get the same
+tests and builds as a check, without a release. The version comes from
+`pubspec.yaml`.
+
+## AI usage disclaimer
+
+Ever since I started using AI at work, I've been trying to learn to use it
+more effectively using this practice project. It's not meant to be a stable
+long-term project.
+
+Most of my hobbyist programming remains fully human-made (and usually not
+public on GitHub).
+
+Most of the code in this repository was written by an AI coding assistant
+(Claude, by Anthropic), working from my instructions and feedback. I decided
+what to build, tested the app, and reviewed the results, but not every line
+has been reviewed by hand. There is an automated test suite, yet bugs are
+possible. Please report anything that looks wrong.
+
+- **Game rules are not AI-generated.** The bundled rules come from the System
+  Reference Document 5.2.1 by Wizards of the Coast (CC-BY-4.0). Anything else
+  comes only from data you import yourself.
+- **The app itself uses no AI.** It runs entirely on your device and sends
+  nothing to AI services. Your characters and imported books stay local.
