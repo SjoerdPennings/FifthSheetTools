@@ -244,8 +244,13 @@ class GitHubDownloader {
 
       // Find the data folder: the linked folder, its "data" subfolder, or
       // else any folder in the repository that holds class/ and spells/.
+      // A data folder has the class/ and spells/ folders, or the top-level
+      // files (races.json, feats.json…). A site's root can have a spells/
+      // folder of its own, so one of them alone isn't enough.
       bool isData(Map<String, (String, String?)>? l) =>
-          l != null && (l.containsKey('class') || l.containsKey('spells') || l.containsKey('races.json'));
+          l != null &&
+          ((l['class']?.$1 == 'dir' && l['spells']?.$1 == 'dir') ||
+              const ['races.json', 'backgrounds.json', 'feats.json'].any((f) => l[f]?.$1 == 'file'));
       String? base;
       Map<String, (String, String?)>? top;
       for (final candidate in [r.path, r.path.isEmpty ? 'data' : '${r.path}/data']) {
