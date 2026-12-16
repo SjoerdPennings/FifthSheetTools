@@ -23,8 +23,10 @@ class _SourcesScreenState extends State<SourcesScreen> {
   bool _busy = false;
   String _status = 'Reading 5e.tools data…';
 
-  /// Asks for a GitHub link, downloads the data files, and returns their paths.
-  Future<List<String>?> _downloadFromGitHub() async {
+  /// Asks for a GitHub link, downloads the data files (or, for the homebrew
+  /// repository, the files the user picks), and returns their paths, the
+  /// temporary folder, and whether partnered files were picked.
+  Future<(List<String>, Directory, bool)?> _downloadFromGitHub() async {
     final messenger = ScaffoldMessenger.of(context);
     final ctrl = TextEditingController();
     final repo = await showDialog<GitHubRepo>(
@@ -41,8 +43,8 @@ class _SourcesScreenState extends State<SourcesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Paste the link to a GitHub repository with 5e.tools data. You can also link to a branch '
-                    'or to the data folder itself.',
+                    'Paste the link to a GitHub repository with 5e.tools data, or to the 5e.tools homebrew '
+                    'repository to choose homebrew from it. You can also link to a branch or a folder.',
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -90,14 +92,27 @@ class _SourcesScreenState extends State<SourcesScreen> {
     final dest = Directory(
       p.join((await getTemporaryDirectory()).path, 'dnd-sheet-github-${DateTime.now().millisecondsSinceEpoch}'),
     );
+    void status(String s) {
+      if (mounted) setState(() => _status = s);
+    }
+
     try {
-      return await GitHubDownloader().download(
-        repo,
-        dest,
-        onStatus: (s) {
-          if (mounted) setState(() => _status = s);
-        },
-      );
+      final downloader = GitHubDownloader();
+      // The 5e.tools homebrew repository: let the user pick files from its index.
+      final index = await downloader.homebrewIndex(repo, onStatus: status);
+      if (index != null) {
+        if (!mounted) return null;
+        setState(() => _busy = false);
+        final chosen = await showDialog<List<HomebrewFile>>(
+          context: context,
+          builder: (_) => HomebrewPickerDialog(index: index),
+        );
+        if (chosen == null || chosen.isEmpty) return null;
+        setState(() => _busy = true);
+        final paths = await downloader.downloadHomebrew(index, chosen, dest, onStatus: status);
+        return (paths, dest, chosen.any((f) => f.partnered));
+      }
+      return (await downloader.download(repo, dest, onStatus: status), dest, false);
     } on GitHubImportException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message), duration: const Duration(seconds: 8)));
       if (mounted) setState(() => _busy = false);
@@ -110,15 +125,12 @@ class _SourcesScreenState extends State<SourcesScreen> {
     final state = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     List<String> paths;
-    String? downloaded;
+    Directory? downloaded;
+    var pickedPartnered = false;
     if (github) {
       final got = await _downloadFromGitHub();
       if (got == null) return;
-      paths = got;
-      if (got.isNotEmpty) {
-        // The temporary folder that holds the download (two levels up for class/ and spells/ files).
-        downloaded = got.map((f) => p.dirname(f)).reduce((a, b) => a.length <= b.length ? a : b);
-      }
+      (paths, downloaded, pickedPartnered) = got;
     } else if (folder) {
       final dir = await getDirectoryPath(confirmButtonText: 'Import');
       if (dir == null) return;
@@ -147,10 +159,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
       setState(() => _status = 'Reading 5e.tools data…');
       final pending = await state.readFiveTools(paths);
       // The downloaded copy is no longer needed once it has been read.
-      if (downloaded != null) {
-        final dir = Directory(downloaded);
-        if (await dir.exists()) await dir.delete(recursive: true);
-      }
+      if (downloaded != null && await downloaded.exists()) await downloaded.delete(recursive: true);
       if (!mounted) return;
       setState(() => _busy = false);
       if (pending.pack.sourceCounts.isEmpty) {
@@ -159,7 +168,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
       }
       final choice = await showDialog<(Set<String>, String)>(
         context: context,
-        builder: (_) => ChooseBooksDialog(pending: pending),
+        builder: (_) => ChooseBooksDialog(pending: pending, includePartnered: pickedPartnered),
       );
       if (choice == null) return;
       setState(() => _busy = true);
@@ -324,7 +333,11 @@ class _SourcesScreenState extends State<SourcesScreen> {
 /// separate packs.
 class ChooseBooksDialog extends StatefulWidget {
   final PendingImport pending;
-  const ChooseBooksDialog({super.key, required this.pending});
+
+  /// Start with partnered content switched on (e.g. when the user already
+  /// picked partnered homebrew files).
+  final bool includePartnered;
+  const ChooseBooksDialog({super.key, required this.pending, this.includePartnered = false});
 
   @override
   State<ChooseBooksDialog> createState() => ChooseBooksDialogState();
@@ -341,7 +354,7 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
   late final List<String> _partnered = _of(SourceKind.partnered);
   late final List<String> _playtest = _of(SourceKind.playtest);
   late final Set<String> _keep = {..._books, ..._partnered, ..._playtest};
-  bool _includePartnered = false;
+  late bool _includePartnered = widget.includePartnered;
   bool _includeUa = false;
   late final TextEditingController _nameCtrl = TextEditingController(text: _defaultName());
 
@@ -364,17 +377,19 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
     }),
   );
 
-  List<Widget> _optional(List<String> books, bool on, ValueChanged<bool> set, String title, String note) => [
-    const Divider(),
-    SwitchListTile(
-      value: on,
-      onChanged: (v) => setState(() => set(v)),
-      title: Text('$title (${books.length})'),
-      subtitle: Text(note),
-    ),
-    if (on)
-      for (final b in books) _tile(b),
-  ];
+  Widget _switch(List<String> books, bool on, ValueChanged<bool> set, String title, String note) => SwitchListTile(
+    dense: true,
+    contentPadding: EdgeInsets.zero,
+    value: on,
+    onChanged: (v) => setState(() => set(v)),
+    title: Text('$title (${books.length})'),
+    subtitle: Text(note),
+  );
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 2),
+    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+  );
 
   Set<String> get _chosen => {
     ..._books.where(_keep.contains),
@@ -399,43 +414,54 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Found ${_counts.length} book(s) in ${widget.pending.fileCount} file(s). Keep only the ones you own.'),
-            if (_books.isNotEmpty)
-              Row(
-                children: [
-                  TextButton(onPressed: () => _setAll(true), child: const Text('All')),
-                  TextButton(onPressed: () => _setAll(false), child: const Text('None')),
-                ],
+            if (_partnered.isNotEmpty)
+              _switch(
+                _partnered,
+                _includePartnered,
+                (v) => _includePartnered = v,
+                'Also import partnered content',
+                'Third-party books published with Wizards of the Coast, such as Humblewood or Tal\'Dorei. '
+                    'Stored as a separate "Partnered content" entry you can remove on its own.',
               ),
+            if (_playtest.isNotEmpty)
+              _switch(
+                _playtest,
+                _includeUa,
+                (v) => _includeUa = v,
+                'Also import Unearthed Arcana',
+                'Playtest options and rules that are not final and may conflict with published books. '
+                    'Stored as a separate "Unearthed Arcana (playtest)" entry you can remove on its own.',
+              ),
+            const Divider(),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  for (final b in _books) _tile(b),
-                  if (_partnered.isNotEmpty)
-                    ..._optional(
-                      _partnered,
-                      _includePartnered,
-                      (v) => _includePartnered = v,
-                      'Also import partnered content',
-                      'Third-party books published with Wizards of the Coast, such as Humblewood or Tal\'Dorei. '
-                          'Stored as a separate "Partnered content" entry you can remove on its own.',
+                  if (_includePartnered && _partnered.isNotEmpty) ...[
+                    _heading('Partnered content'),
+                    for (final b in _partnered) _tile(b),
+                  ],
+                  if (_includeUa && _playtest.isNotEmpty) ...[
+                    _heading('Unearthed Arcana'),
+                    for (final b in _playtest) _tile(b),
+                  ],
+                  if (_books.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        Expanded(child: _heading('Books')),
+                        TextButton(onPressed: () => _setAll(true), child: const Text('All')),
+                        TextButton(onPressed: () => _setAll(false), child: const Text('None')),
+                      ],
                     ),
-                  if (_playtest.isNotEmpty)
-                    ..._optional(
-                      _playtest,
-                      _includeUa,
-                      (v) => _includeUa = v,
-                      'Also import Unearthed Arcana',
-                      'Playtest options and rules that are not final and may conflict with published books. '
-                          'Stored as a separate "Unearthed Arcana (playtest)" entry you can remove on its own.',
-                    ),
+                    for (final b in _books) _tile(b),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Name for the official books', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Name for these books', border: OutlineInputBorder()),
             ),
             if (warnings.isNotEmpty)
               Padding(
@@ -460,6 +486,123 @@ class ChooseBooksDialogState extends State<ChooseBooksDialog> {
                   _nameCtrl.text.trim().isEmpty ? _defaultName() : _nameCtrl.text.trim(),
                 )),
           child: const Text('Import'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Picks files from the 5e.tools homebrew repository's index. Partnered
+/// content (third-party books sold with Wizards of the Coast) is listed only
+/// when its switch is on.
+class HomebrewPickerDialog extends StatefulWidget {
+  final HomebrewIndex index;
+  const HomebrewPickerDialog({super.key, required this.index});
+
+  @override
+  State<HomebrewPickerDialog> createState() => HomebrewPickerDialogState();
+}
+
+class HomebrewPickerDialogState extends State<HomebrewPickerDialog> {
+  bool _partnered = false;
+  String _query = '';
+  final Set<String> _kinds = {};
+  final Set<String> _chosen = {};
+
+  List<HomebrewFile> get _visible {
+    final q = _query.toLowerCase();
+    return widget.index.files.where((f) {
+      if (f.partnered && !_partnered) return false;
+      if (_kinds.isNotEmpty && !f.kinds.any(_kinds.contains)) return false;
+      if (q.isEmpty) return true;
+      return f.title.toLowerCase().contains(q) ||
+          f.author.toLowerCase().contains(q) ||
+          f.sources.any((s) => s.toLowerCase().contains(q));
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final list = _visible;
+    final partneredCount = widget.index.files.where((f) => f.partnered).length;
+    final chosen = widget.index.files.where((f) => _chosen.contains(f.path)).toList();
+    return AlertDialog(
+      title: const Text('Choose homebrew'),
+      content: SizedBox(
+        width: 640,
+        height: 620,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _partnered,
+              onChanged: (v) => setState(() {
+                _partnered = v;
+                if (!v) _chosen.removeWhere((p) => widget.index.files.any((f) => f.path == p && f.partnered));
+              }),
+              title: Text('Show partnered content ($partneredCount)'),
+              subtitle: const Text(
+                'Third-party books sold with Wizards of the Coast, like Tal\'Dorei Reborn or Grim Hollow. '
+                'They are saved as a separate "Partnered content" entry.',
+              ),
+            ),
+            TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search by title, author or source',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in homebrewKinds.entries)
+                  FilterChip(
+                    label: Text(e.value),
+                    selected: _kinds.contains(e.key),
+                    onSelected: (on) => setState(() => on ? _kinds.add(e.key) : _kinds.remove(e.key)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text('${list.length} files · ${chosen.length} chosen', style: t.bodySmall),
+            Expanded(
+              child: ListView.builder(
+                itemCount: list.length,
+                itemBuilder: (context, i) {
+                  final f = list[i];
+                  return CheckboxListTile(
+                    dense: true,
+                    value: _chosen.contains(f.path),
+                    onChanged: (v) => setState(() => v == true ? _chosen.add(f.path) : _chosen.remove(f.path)),
+                    title: Text(f.title + (f.partnered ? '  · Partnered' : '')),
+                    subtitle: Text(
+                      [
+                        if (f.author.isNotEmpty) f.author,
+                        f.kinds.map((k) => homebrewKinds[k]).whereType<String>().join(', '),
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: chosen.isEmpty ? null : () => Navigator.pop(context, chosen),
+          child: Text(chosen.isEmpty ? 'Download' : 'Download ${chosen.length}'),
         ),
       ],
     );

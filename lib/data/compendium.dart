@@ -747,7 +747,8 @@ class SourcePack {
     final out = <String, int>{};
     void add(String s) => out[s] = (out[s] ?? 0) + 1;
     for (final c in classes) {
-      add(c.source);
+      // A hidden carrier class only holds subclasses; it isn't from that book.
+      if (!c.subclassOnly) add(c.source);
       for (final s in c.subclasses) {
         add(s.source);
       }
