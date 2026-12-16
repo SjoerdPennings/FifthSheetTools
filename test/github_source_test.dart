@@ -53,7 +53,7 @@ void main() {
       final index = (await dl.homebrewIndex(repo))!;
       final partnered = index.files.where((f) => f.partnered).toList();
       // ignore: avoid_print
-      print('${index.files.length} usable files, ${partnered.length} partnered');
+      print('${index.files.length} books (${index.files.where((f) => f.usable).length} with character options), ${partnered.length} partnered');
       expect(partnered.any((f) => f.sources.contains('TDCSR')), isTrue);
       // A partnered book, plus a file with only subclasses for an existing class.
       final tdcsr = partnered.firstWhere((f) => f.sources.contains('TDCSR'));
