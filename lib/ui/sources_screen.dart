@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../app_state.dart';
 import '../data/compendium.dart';
 import '../data/github_source.dart';
+import '../data/zip_source.dart';
 import '../data/source_names.dart';
 import 'widgets.dart';
 
@@ -121,17 +123,90 @@ class _SourcesScreenState extends State<SourcesScreen> {
     }
   }
 
-  Future<void> _import({bool folder = false, bool github = false}) async {
+  /// Asks for a zip file and extracts what the importer needs: a 5e.tools
+  /// data folder, homebrew picked from the homebrew repository's index, or
+  /// all JSON files in it.
+  Future<(List<String>, Directory, bool, bool)?> _extractZip() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'Zip file', extensions: ['zip']),
+      ],
+    );
+    if (file == null) return null;
+    final zip = file.path;
+    setState(() {
+      _busy = true;
+      _status = 'Reading the zip file…';
+    });
+    final dest = Directory(
+      p.join((await getTemporaryDirectory()).path, 'dnd-sheet-zip-${DateTime.now().millisecondsSinceEpoch}'),
+    );
+    try {
+      final scan = await Isolate.run(() => ZipSource.scan(zip));
+      switch (scan.content) {
+        case ZipContent.none:
+          messenger.showSnackBar(const SnackBar(content: Text('That zip file has no JSON files in it.')));
+          setState(() => _busy = false);
+          return null;
+        case ZipContent.homebrew:
+          final prefix = scan.prefix;
+          final tmp = p.join(dest.path, '_index');
+          final files = await Isolate.run(() => ZipSource.homebrewFiles(zip, prefix, tmp));
+          if (!mounted) return null;
+          setState(() => _busy = false);
+          final chosen = await showDialog<List<HomebrewFile>>(
+            context: context,
+            builder: (_) => HomebrewPickerDialog(index: HomebrewIndex(const GitHubRepo('', ''), '', files)),
+          );
+          if (chosen == null || chosen.isEmpty) {
+            if (await dest.exists()) await dest.delete(recursive: true);
+            return null;
+          }
+          setState(() {
+            _busy = true;
+            _status = 'Unpacking ${chosen.length} homebrew files…';
+          });
+          final entries = [for (final f in chosen) '$prefix${f.path}'];
+          final target = p.join(dest.path, 'brew');
+          final paths = await Isolate.run(() => ZipSource.extract(zip, entries, target, prefix: prefix));
+          return (paths, dest, chosen.any((f) => f.partnered), chosen.any((f) => !f.partnered));
+        case ZipContent.data || ZipContent.loose:
+          setState(() => _status = 'Unpacking ${scan.entries.length} files…');
+          final entries = scan.entries;
+          final prefix = scan.prefix;
+          final target = dest.path;
+          final paths = await Isolate.run(() => ZipSource.extract(zip, entries, target, prefix: prefix));
+          // books.json and adventures.json only supply names; don't import them as data.
+          final data = scan.content == ZipContent.data
+              ? paths.where((f) => AppState.wantedDataFile(p.relative(f, from: target))).toList()
+              : paths;
+          return (data, dest, false, false);
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not read the zip file: $e')));
+      if (mounted) setState(() => _busy = false);
+      if (await dest.exists()) await dest.delete(recursive: true);
+      return null;
+    }
+  }
+
+  Future<void> _import({bool folder = false, bool github = false, bool zip = false}) async {
     final state = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     List<String> paths;
     Directory? downloaded;
     var pickedPartnered = false;
     var pickedHomebrew = false;
-    if (github) {
-      final got = await _downloadFromGitHub();
+    if (github || zip) {
+      final got = github ? await _downloadFromGitHub() : await _extractZip();
       if (got == null) return;
       (paths, downloaded, pickedPartnered, pickedHomebrew) = got;
+      if (paths.isEmpty) {
+        setState(() => _busy = false);
+        messenger.showSnackBar(const SnackBar(content: Text('Nothing the importer can read was found.')));
+        return;
+      }
     } else if (folder) {
       final dir = await getDirectoryPath(confirmButtonText: 'Import');
       if (dir == null) return;
@@ -368,6 +443,11 @@ class _SourcesScreenState extends State<SourcesScreen> {
                           icon: const Icon(Icons.description_outlined),
                           label: const Text('Import files…'),
                           onPressed: _busy ? null : () => _import(),
+                        ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.folder_zip_outlined),
+                          label: const Text('Import a zip file…'),
+                          onPressed: _busy ? null : () => _import(zip: true),
                         ),
                         OutlinedButton.icon(
                           icon: const Icon(Icons.cloud_download_outlined),
