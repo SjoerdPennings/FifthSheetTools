@@ -10,14 +10,20 @@ import 'package:dnd_sheet/ui/sources_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Map<String, dynamic> _feat(String name, String source) => {'name': name, 'source': source, 'entries': ['Text.']};
+Map<String, dynamic> _feat(String name, String source) => {
+  'name': name,
+  'source': source,
+  'entries': ['Text.'],
+};
 
 Future<AppState> _state() async {
   final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
   final dir = Directory.systemTemp.createTempSync('tg');
   final state = AppState(Storage(dir), srd, [], []);
   final importer = FiveToolsImporter()
-    ..addFile('feats.json', {'feat': [_feat('Alert', 'XPHB'), _feat('Odd', 'UAModernMagic')]})
+    ..addFile('feats.json', {
+      'feat': [_feat('Alert', 'XPHB'), _feat('Odd', 'UAModernMagic')],
+    })
     ..addFile('brew.json', {
       '_meta': {
         'sources': [
@@ -28,9 +34,11 @@ Future<AppState> _state() async {
     });
   final built = importer.build(id: 'x', name: 'x');
   final pending = PendingImport(
-    SourcePack.fromJson(built.toJson()
-      ..['homebrew'] = ['MyBrew']
-      ..['bookNames'] = {'MyBrew': 'My Brew'}),
+    SourcePack.fromJson(
+      built.toJson()
+        ..['homebrew'] = ['MyBrew']
+        ..['bookNames'] = {'MyBrew': 'My Brew'},
+    ),
     const [],
     2,
   );
@@ -67,10 +75,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final state = await tester.runAsync(_state);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => AppScope(state: state!, child: child!),
-      home: const SourcesScreen(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => AppScope(state: state!, child: child!),
+        home: const SourcesScreen(),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('My Brew'), findsOneWidget);
     expect(find.text("Player's Handbook (2024)"), findsOneWidget);

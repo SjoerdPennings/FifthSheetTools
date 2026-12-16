@@ -57,7 +57,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Game data'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('System Reference Document'), findsWidgets);
+      expect(find.text('Import a zip file…'), findsOneWidget);
     });
   }
 }

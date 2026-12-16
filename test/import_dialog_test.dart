@@ -63,18 +63,26 @@ void main() {
     addTearDown(tester.view.reset);
     final index = HomebrewIndex(const GitHubRepo('o', 'r'), 'main', [
       HomebrewFile('class/Kim; The Gunslinger.json', ['The Gunslinger'], ['GS'], false, {'class'}),
-      HomebrewFile("book/Darrington; Tal'Dorei Reborn.json", ["Tal'Dorei Reborn"], ['TDCSR'], true, {'race', 'subclass'}),
+      HomebrewFile("book/Darrington; Tal'Dorei Reborn.json", ["Tal'Dorei Reborn"], ['TDCSR'], true, {
+        'race',
+        'subclass',
+      }),
       HomebrewFile('creature/Someone; Monster Manual of Mayhem.json', ['Monster Manual of Mayhem'], ['MMM'], false, {}),
     ]);
     List<HomebrewFile>? result;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () async => result = await showDialog(context: context, builder: (_) => HomebrewPickerDialog(index: index)),
-          child: const Text('open'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => result = await showDialog(
+              context: context,
+              builder: (_) => HomebrewPickerDialog(index: index),
+            ),
+            child: const Text('open'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('The Gunslinger'), findsOneWidget);
