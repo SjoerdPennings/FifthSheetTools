@@ -49,3 +49,13 @@ written into the file.
 
 To check an export against a local Foundry install (core document schema and
 the dnd5e data models): `node tool/foundry_validate.mjs <file>`.
+
+## Branches and releases
+
+Day-to-day work goes to `development`. Merging `development` into `main`
+starts the **Release builds** workflow (`.github/workflows/release.yml`) on
+GitHub Actions: it runs the tests, builds Linux and Windows, and publishes both
+as a GitHub Release (`FifthSheetTools-linux-x64.tar.gz` and
+`FifthSheetTools-windows-x64.zip`). Pull requests into `main` get the same
+tests and builds as a check, without a release. The version comes from
+`pubspec.yaml`.
