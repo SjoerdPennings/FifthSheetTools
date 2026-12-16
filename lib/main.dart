@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
 import 'ui/home_screen.dart';
+import 'update/update_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,7 @@ class _SheetAppState extends State<SheetApp> {
   AppState? _state;
   Object? _error;
   final _messenger = GlobalKey<ScaffoldMessengerState>();
+  final _navigator = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -26,6 +28,11 @@ class _SheetAppState extends State<SheetApp> {
     AppState.load().then((s) {
       setState(() => _state = s);
       _checkForUpdates(s);
+      // And for a newer version of the app itself, once the first screen is up.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _navigator.currentState?.overlay?.context;
+        if (ctx != null) checkForAppUpdate(ctx, quiet: true);
+      });
     }, onError: (Object e) => setState(() => _error = e));
   }
 
@@ -52,6 +59,7 @@ class _SheetAppState extends State<SheetApp> {
     return MaterialApp(
       title: 'FifthSheetTools',
       scaffoldMessengerKey: _messenger,
+      navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),

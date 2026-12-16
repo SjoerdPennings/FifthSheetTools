@@ -47,7 +47,7 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      - run: flutter build linux --release
+      - run: flutter build linux --release --dart-define=FST_BUILD=${{ github.run_number }}
       - name: Package
         run: |
           mkdir -p dist/FifthSheetTools
@@ -68,7 +68,7 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      - run: flutter build windows --release
+      - run: flutter build windows --release --dart-define=FST_BUILD=${{ github.run_number }}
       - name: Package
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath FifthSheetTools-windows-x64.zip
@@ -94,7 +94,7 @@ jobs:
           cache: true
       # Signed with Flutter's debug key: fine for installing it yourself
       # (allow "install unknown apps"), not for the Play Store.
-      - run: flutter build apk --release
+      - run: flutter build apk --release --dart-define=FST_BUILD=${{ github.run_number }}
       - run: cp build/app/outputs/flutter-apk/app-release.apk FifthSheetTools-android.apk
       - uses: actions/upload-artifact@v4
         with:
