@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
@@ -22,7 +23,12 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  // FIFTHSHEET_WINDOW_SIZE=412x915 opens the window at phone size, to
+  // preview the phone layout on the desktop.
+  int width = 1280, height = 720;
+  const gchar* size = g_getenv("FIFTHSHEET_WINDOW_SIZE");
+  if (size != nullptr) sscanf(size, "%dx%d", &width, &height);
+  gtk_window_set_default_size(window, width, height);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and
