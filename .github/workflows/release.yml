@@ -1,8 +1,8 @@
-# Builds FifthSheetTools for Linux and Windows.
+# Builds FifthSheetTools for Linux, Windows and Android.
 #
-# - Pull requests into main: run the tests and both builds as a check.
+# - Pull requests into main: run the tests and all builds as a check.
 # - Every push to main (for example merging development): run the tests,
-#   build both, and publish them as a GitHub Release.
+#   build all three, and publish them as a GitHub Release.
 # - It can also be started by hand from the Actions tab ("Run workflow").
 name: Release builds
 
@@ -77,10 +77,33 @@ jobs:
           name: windows
           path: FifthSheetTools-windows-x64.zip
 
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      # Signed with Flutter's debug key: fine for installing it yourself
+      # (allow "install unknown apps"), not for the Play Store.
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk FifthSheetTools-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: FifthSheetTools-android.apk
+
   release:
     # Only for pushes to main (and manual runs on main), not for pull requests.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [linux, windows]
+    needs: [linux, windows, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,3 +128,4 @@ jobs:
           files: |
             artifacts/FifthSheetTools-linux-x64.tar.gz
             artifacts/FifthSheetTools-windows-x64.zip
+            artifacts/FifthSheetTools-android.apk

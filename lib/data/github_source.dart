@@ -157,6 +157,21 @@ class GitHubDownloader {
   Uri _raw(GitHubRepo r, String ref, String path) =>
       Uri(scheme: 'https', host: 'raw.githubusercontent.com', pathSegments: [r.owner, r.repo, ref, ...path.split('/')]);
 
+  /// The branch to use: the one in the link, or the repository's default.
+  Future<String> resolveRef(GitHubRepo r) => _ref(r);
+
+  /// The newest commit on [ref], to tell whether a repository changed.
+  Future<String?> latestSha(GitHubRepo r, String ref) async {
+    final req = await _http.getUrl(Uri.https('api.github.com', '/repos/${r.owner}/${r.repo}/commits/$ref'));
+    req.headers.set('Accept', 'application/vnd.github.sha');
+    final res = await req.close();
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode == 403 || res.statusCode == 429) {
+      throw GitHubImportException('GitHub is limiting requests right now. Try again later.');
+    }
+    return res.statusCode == 200 ? body.trim() : null;
+  }
+
   Future<String> _ref(GitHubRepo r) async {
     if (r.ref != null) return r.ref!;
     final info = await _getJson(Uri.https('api.github.com', '/repos/${r.owner}/${r.repo}'));

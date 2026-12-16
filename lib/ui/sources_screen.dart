@@ -22,6 +22,38 @@ class SourcesScreen extends StatefulWidget {
 
 class _SourcesScreenState extends State<SourcesScreen> {
   bool _busy = false;
+
+  /// Where the current GitHub import comes from (see SourcePack.origin).
+  Map<String, dynamic>? _origin;
+
+  /// Checks linked GitHub repositories and re-imports the ones that changed.
+  Future<void> _refresh() async {
+    final state = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _status = 'Checking for updates…';
+    });
+    final (updated, problems) = await state.refreshLinked(
+      onStatus: (s) {
+        if (mounted) setState(() => _status = s);
+      },
+    );
+    if (mounted) setState(() => _busy = false);
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Text(
+          [
+            if (updated.isNotEmpty) 'Updated from ${updated.join(', ')}.',
+            if (updated.isEmpty && problems.isEmpty) 'Everything is up to date.',
+            ...problems,
+          ].join(' '),
+        ),
+      ),
+    );
+  }
+
   String _status = 'Reading data from external sources…';
 
   /// Asks for a GitHub link, downloads the data files (or, for the homebrew
@@ -99,8 +131,20 @@ class _SourcesScreenState extends State<SourcesScreen> {
 
     try {
       final downloader = GitHubDownloader();
+      // Pin the branch and commit, so the import can be refreshed later.
+      final ref = await downloader.resolveRef(repo);
+      final sha = await downloader.latestSha(repo, ref);
+      final pinned = GitHubRepo(repo.owner, repo.repo, ref: ref, path: repo.path);
+      final origin = <String, dynamic>{
+        'type': 'github',
+        'owner': repo.owner,
+        'repo': repo.repo,
+        'ref': ref,
+        'path': repo.path,
+        'sha': ?sha,
+      };
       // The 5e.tools homebrew repository: let the user pick files from its index.
-      final index = await downloader.homebrewIndex(repo, onStatus: status);
+      final index = await downloader.homebrewIndex(pinned, onStatus: status);
       if (index != null) {
         if (!mounted) return null;
         setState(() => _busy = false);
@@ -111,9 +155,16 @@ class _SourcesScreenState extends State<SourcesScreen> {
         if (chosen == null || chosen.isEmpty) return null;
         setState(() => _busy = true);
         final paths = await downloader.downloadHomebrew(index, chosen, dest, onStatus: status);
+        _origin = {
+          ...origin,
+          'kind': 'homebrew',
+          'files': [for (final f in chosen) f.path],
+        };
         return (paths, dest, chosen.any((f) => f.partnered), chosen.any((f) => !f.partnered));
       }
-      return (await downloader.download(repo, dest, onStatus: status), dest, false, false);
+      final paths = await downloader.download(pinned, dest, onStatus: status);
+      _origin = {...origin, 'kind': 'data'};
+      return (paths, dest, false, false);
     } on GitHubImportException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message), duration: const Duration(seconds: 8)));
       if (mounted) setState(() => _busy = false);
@@ -197,6 +248,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
     Directory? downloaded;
     var pickedPartnered = false;
     var pickedHomebrew = false;
+    _origin = null;
     if (github || zip) {
       final got = github ? await _downloadFromGitHub() : await _extractZip();
       if (got == null) return;
@@ -230,7 +282,8 @@ class _SourcesScreenState extends State<SourcesScreen> {
     }
     try {
       setState(() => _status = 'Reading data from external sources…');
-      final pending = await state.readFiveTools(paths);
+      final pending = await state.readFiveTools(paths)
+        ..origin = _origin;
       // The downloaded copy is no longer needed once it has been read.
       if (downloaded != null && await downloaded.exists()) await downloaded.delete(recursive: true);
       if (!mounted) return;
@@ -461,6 +514,11 @@ class _SourcesScreenState extends State<SourcesScreen> {
                           label: const Text('Import from GitHub…'),
                           onPressed: _busy ? null : () => _import(github: true),
                         ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.sync),
+                          label: const Text('Check for updates'),
+                          onPressed: _busy || state.linkedImports.isEmpty ? null : _refresh,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -487,6 +545,14 @@ class _SourcesScreenState extends State<SourcesScreen> {
                           '${(p.sourceCounts.keys.toList()..sort()).map((s) => sourceName(s, p.bookNames)).join(', ')}\n${_counts(p)}',
                         ),
                         isThreeLine: true,
+                        leading: p.origin?['type'] == 'github'
+                            ? Tooltip(
+                                message:
+                                    'Linked to github.com/${p.origin!['owner']}/${p.origin!['repo']} '
+                                    '(${p.origin!['ref']}); updates are checked on start and with "Check for updates".',
+                                child: const Icon(Icons.sync),
+                              )
+                            : null,
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
                           tooltip: 'Remove',
