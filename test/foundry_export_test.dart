@@ -26,17 +26,24 @@ void main() {
 
   test('a character becomes a dnd5e actor with Plutonium-tagged items', () {
     final wizard = find(data.classes, 'Wizard');
-    final c = Character(id: 'w', name: 'Mira', classes: [ClassLevel(ref: wizard.ref, level: 3)])
-      ..species = find(data.species, 'Elf').ref
-      ..background = find(data.backgrounds, 'Sage').ref
-      ..baseScores['int'] = 16
-      ..skillProficiencies.addAll(['arcana', 'history'])
-      ..expertise.add('arcana')
-      ..currency['gp'] = 12
-      ..currentHp = 14
-      ..spells.add(KnownSpell(ref: find(data.spells, 'Fire Bolt').ref, level: 0))
-      ..spells.add(KnownSpell(ref: data.spellById("mordenkainen's sword|xphb")!.ref, level: 7))
-      ..inventory.add(InventoryItem(name: 'Dagger', ref: find(data.items, 'Dagger').ref, quantity: 2, equipped: true));
+    final c =
+        Character(
+            id: 'w',
+            name: 'Mira',
+            classes: [ClassLevel(ref: wizard.ref, level: 3)],
+          )
+          ..species = find(data.species, 'Elf').ref
+          ..background = find(data.backgrounds, 'Sage').ref
+          ..baseScores['int'] = 16
+          ..skillProficiencies.addAll(['arcana', 'history'])
+          ..expertise.add('arcana')
+          ..currency['gp'] = 12
+          ..currentHp = 14
+          ..spells.add(KnownSpell(ref: find(data.spells, 'Fire Bolt').ref, level: 0))
+          ..spells.add(KnownSpell(ref: data.spellById("mordenkainen's sword|xphb")!.ref, level: 7))
+          ..inventory.add(
+            InventoryItem(name: 'Dagger', ref: find(data.items, 'Dagger').ref, quantity: 2, equipped: true),
+          );
 
     final json = FoundryExporter(data, c).toJson();
     final actor = jsonDecode(json) as Map<String, dynamic>;

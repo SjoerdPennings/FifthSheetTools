@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
@@ -143,7 +142,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
       p.join((await getTemporaryDirectory()).path, 'dnd-sheet-zip-${DateTime.now().millisecondsSinceEpoch}'),
     );
     try {
-      final scan = await Isolate.run(() => ZipSource.scan(zip));
+      final scan = await ZipSource.scanInBackground(zip);
       switch (scan.content) {
         case ZipContent.none:
           messenger.showSnackBar(const SnackBar(content: Text('That zip file has no JSON files in it.')));
@@ -152,7 +151,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
         case ZipContent.homebrew:
           final prefix = scan.prefix;
           final tmp = p.join(dest.path, '_index');
-          final files = await Isolate.run(() => ZipSource.homebrewFiles(zip, prefix, tmp));
+          final files = await ZipSource.homebrewFilesInBackground(zip, prefix, tmp);
           if (!mounted) return null;
           setState(() => _busy = false);
           final chosen = await showDialog<List<HomebrewFile>>(
@@ -169,14 +168,14 @@ class _SourcesScreenState extends State<SourcesScreen> {
           });
           final entries = [for (final f in chosen) '$prefix${f.path}'];
           final target = p.join(dest.path, 'brew');
-          final paths = await Isolate.run(() => ZipSource.extract(zip, entries, target, prefix: prefix));
+          final paths = await ZipSource.extractInBackground(zip, entries, target, prefix: prefix);
           return (paths, dest, chosen.any((f) => f.partnered), chosen.any((f) => !f.partnered));
         case ZipContent.data || ZipContent.loose:
           setState(() => _status = 'Unpacking ${scan.entries.length} files…');
           final entries = scan.entries;
           final prefix = scan.prefix;
           final target = dest.path;
-          final paths = await Isolate.run(() => ZipSource.extract(zip, entries, target, prefix: prefix));
+          final paths = await ZipSource.extractInBackground(zip, entries, target, prefix: prefix);
           // books.json and adventures.json only supply names; don't import them as data.
           final data = scan.content == ZipContent.data
               ? paths.where((f) => AppState.wantedDataFile(p.relative(f, from: target))).toList()

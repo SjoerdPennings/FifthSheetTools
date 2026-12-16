@@ -33,10 +33,19 @@ void main() {
       print('${paths.length} files; last status: ${statuses.last}');
       expect(paths.any((f) => f.endsWith('class-wizard.json')), isTrue);
       expect(File('${dest.path}/books.json').existsSync(), isTrue);
-      final state = AppState(Storage(Directory.systemTemp.createTempSync('st')), SourcePack(info: SourceInfo(id: 's', name: 's')), [], []);
+      final state = AppState(
+        Storage(Directory.systemTemp.createTempSync('st')),
+        SourcePack(
+          info: SourceInfo(id: 's', name: 's'),
+        ),
+        [],
+        [],
+      );
       final pending = await state.readFiveTools(paths);
       // ignore: avoid_print
-      print('${pending.pack.entryCount} entries, ${pending.pack.sourceCounts.length} books, XPHB = ${pending.pack.bookNames['XPHB']}');
+      print(
+        '${pending.pack.entryCount} entries, ${pending.pack.sourceCounts.length} books, XPHB = ${pending.pack.bookNames['XPHB']}',
+      );
       expect(pending.pack.classes.any((c) => c.name == 'Wizard' && c.source == 'XPHB'), isTrue);
       dest.deleteSync(recursive: true);
     },
@@ -53,11 +62,15 @@ void main() {
       final index = (await dl.homebrewIndex(repo))!;
       final partnered = index.files.where((f) => f.partnered).toList();
       // ignore: avoid_print
-      print('${index.files.length} books (${index.files.where((f) => f.usable).length} with character options), ${partnered.length} partnered');
+      print(
+        '${index.files.length} books (${index.files.where((f) => f.usable).length} with character options), ${partnered.length} partnered',
+      );
       expect(partnered.any((f) => f.sources.contains('TDCSR')), isTrue);
       // A partnered book, plus a file with only subclasses for an existing class.
       final tdcsr = partnered.firstWhere((f) => f.sources.contains('TDCSR'));
-      final subOnly = index.files.firstWhere((f) => !f.partnered && f.kinds.length == 1 && f.kinds.single == 'subclass');
+      final subOnly = index.files.firstWhere(
+        (f) => !f.partnered && f.kinds.length == 1 && f.kinds.single == 'subclass',
+      );
       final dest = Directory.systemTemp.createTempSync('hb');
       final paths = await dl.downloadHomebrew(index, [tdcsr, subOnly], dest);
       final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);

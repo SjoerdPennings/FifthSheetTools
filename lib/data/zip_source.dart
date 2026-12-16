@@ -5,6 +5,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
@@ -38,8 +39,23 @@ class ZipScan {
   ZipScan(this.content, this.prefix, this.entries);
 }
 
-/// Zip reading is synchronous; call these from a background isolate.
+/// Zip reading is synchronous; the *InBackground versions run it on a
+/// background isolate. They are static so the closure sent to the isolate
+/// holds only plain values (a closure made inside a widget's async method
+/// can drag along unsendable state).
 class ZipSource {
+  static Future<ZipScan> scanInBackground(String zipPath) => Isolate.run(() => scan(zipPath));
+
+  static Future<List<String>> extractInBackground(
+    String zipPath,
+    List<String> entries,
+    String dest, {
+    String prefix = '',
+  }) => Isolate.run(() => extract(zipPath, entries, dest, prefix: prefix));
+
+  static Future<List<HomebrewFile>> homebrewFilesInBackground(String zipPath, String prefix, String tmp) =>
+      Isolate.run(() => homebrewFiles(zipPath, prefix, tmp));
+
   static List<String> _jsonNames(String zipPath) {
     final input = InputFileStream(zipPath);
     try {
