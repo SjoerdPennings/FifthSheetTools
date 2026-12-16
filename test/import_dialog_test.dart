@@ -52,6 +52,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Tal'Dorei Campaign Setting Reborn"), findsOneWidget);
 
+    // Clear everything shown, then tick it all again.
+    await tester.tap(find.text('Select all shown (2 of 2)'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Import'), findsOneWidget);
+    await tester.tap(find.text('Select all shown (0 of 2)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Import'));
     await tester.pumpAndSettle();
     expect(result!.$1, {'XPHB', 'TDCSR'});
@@ -91,7 +97,8 @@ void main() {
     await tester.tap(find.text('Non-partnered (2)'));
     await tester.pumpAndSettle();
     expect(find.text('The Gunslinger'), findsNothing);
-    await tester.tap(partnered);
+    // "Select all shown" ticks only what the filters show (here: the partnered book).
+    await tester.tap(find.text('Select all shown (0 of 1)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Download 1'));
     await tester.pumpAndSettle();
