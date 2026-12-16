@@ -21,7 +21,7 @@ The app lands in `build/linux/x64/release/bundle/`.
   repository link; only the needed files are downloaded) and keep only the
   books you own. Imports are converted by `lib/data/fivetools_import.dart` and
   stored in the app's support folder on this device only
-  (`~/.local/share/com.circlewise.dnd_sheet/sources/` on Linux).
+  (`~/.local/share/com.fifthsheettools.sheet/sources/` on Linux).
 
 ## Sharing characters
 
