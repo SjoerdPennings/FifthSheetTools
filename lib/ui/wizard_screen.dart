@@ -658,12 +658,6 @@ class _WizardScreenState extends State<WizardScreen> {
 
   // ---------------------------------------------------------------- Details
 
-  static const _alignments = [
-    'Lawful Good', 'Neutral Good', 'Chaotic Good', //
-    'Lawful Neutral', 'Neutral', 'Chaotic Neutral',
-    'Lawful Evil', 'Neutral Evil', 'Chaotic Evil', 'Unaligned',
-  ];
-
   Widget _detailsStep() {
     final s = _stats;
     final t = Theme.of(context).textTheme;
@@ -674,24 +668,17 @@ class _WizardScreenState extends State<WizardScreen> {
         const SizedBox(height: 12),
         SyncedTextField(label: 'Player', value: c.playerName, onChanged: (v) => c.playerName = v),
         const SizedBox(height: 12),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            const Text('Alignment'),
-            DropdownButton<String>(
-              value: c.alignment.isEmpty ? null : c.alignment,
-              hint: const Text('Choose'),
-              items: [for (final a in _alignments) DropdownMenuItem(value: a, child: Text(a))],
-              onChanged: (v) => setState(() => c.alignment = v ?? ''),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SyncedTextField(label: 'Languages', value: c.languages, onChanged: (v) => c.languages = v),
+        AlignmentPicker(value: c.alignment, onChanged: (v) => setState(() => c.alignment = v)),
+        const SizedBox(height: 16),
+        LanguagePicker(value: c.languages, onChanged: (v) => setState(() => c.languages = v)),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('You know Common plus two more standard languages of your choice.', style: t.bodySmall),
+          child: Text(
+            'You know Common plus two standard languages of your choice '
+            '(${(LanguagePicker.split(c.languages).length - 1).clamp(0, 99)} of 2 chosen). '
+            'Some species, backgrounds and classes add more.',
+            style: t.bodySmall,
+          ),
         ),
         const SizedBox(height: 16),
         Section(
@@ -805,7 +792,11 @@ class _WizardScreenState extends State<WizardScreen> {
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1200),
-            child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: body()),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              // A fresh subtree per step, so each step starts scrolled to the top.
+              child: KeyedSubtree(key: ValueKey(_step), child: body()),
+            ),
           ),
         ),
         bottomNavigationBar: SafeArea(

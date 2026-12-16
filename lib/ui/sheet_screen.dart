@@ -419,6 +419,45 @@ class OverviewTab extends StatelessWidget {
     );
   }
 
+  /// Alignment, languages and tool proficiencies, which the Build tab edits.
+  Widget _about(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 100, child: Text(label, style: t.labelLarge)),
+          Expanded(child: Text(value.trim().isEmpty ? '—' : value)),
+        ],
+      ),
+    );
+    // Armor and weapon training come from the first class; later classes
+    // add only part of theirs when multiclassing.
+    final cls = s.primaryClass;
+    final saves = abilities.where(s.saveProficiencies.contains).map((a) => abilityNames[a]!).join(', ');
+    final trained = [
+      for (final sk in skills.keys)
+        if (c.skillProficiencies.contains(sk)) titleCase(sk) + (c.expertise.contains(sk) ? ' (expertise)' : ''),
+    ].join(', ');
+    return Section(
+      title: 'Proficiencies & languages',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row('Alignment', c.alignment),
+          row('Languages', c.languages),
+          row('Armor', cls?.armor ?? ''),
+          row('Weapons', cls?.weapons ?? ''),
+          row('Tools', c.toolProficiencies),
+          row('Saves', saves),
+          row('Skills', trained),
+          Text('Change these on the Build tab.', style: t.bodySmall),
+        ],
+      ),
+    );
+  }
+
   Widget _counters(BuildContext context) {
     final list = s.classCounters;
     if (list.isEmpty) return const SizedBox.shrink();
@@ -471,7 +510,7 @@ class OverviewTab extends StatelessWidget {
       header: header,
       groups: [
         [_abilities(context), _hp(context)],
-        [_attacks(context), _counters(context)],
+        [_attacks(context), _counters(context), _about(context)],
         [_skills(context)],
       ],
     );
