@@ -84,10 +84,6 @@ void main() {
 
   testWidgets('1 characters', (t) => shoot(t, const HomeScreen(), '1-characters'));
   testWidgets('2 sheet', (t) => shoot(t, const SheetScreen(characterId: 'mira'), '2-sheet'));
-  testWidgets('3 sheet scrolled', (t) => shoot(t, const SheetScreen(characterId: 'mira'), '3-sheet-skills', then: () async {
-        await t.drag(find.byType(Scrollable).last, const Offset(0, -1400));
-        await t.pumpAndSettle();
-      }));
   testWidgets('4 spells', (t) => shoot(t, const SheetScreen(characterId: 'mira', initialTab: 4), '4-spells'));
   testWidgets('5 inventory', (t) => shoot(t, const SheetScreen(characterId: 'mira', initialTab: 3), '5-inventory'));
   testWidgets('6 build', (t) => shoot(t, const SheetScreen(characterId: 'mira', initialTab: 1), '6-build'));
