@@ -7,6 +7,7 @@ import 'package:dnd_sheet/data/fivetools_import.dart';
 import 'package:dnd_sheet/data/storage.dart';
 import 'package:dnd_sheet/ui/book_images.dart';
 import 'package:dnd_sheet/ui/books_screen.dart';
+import 'package:dnd_sheet/ui/srd_book.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -293,5 +294,46 @@ void main() {
       {'TB': 'rules', 'SCR': 'accessory', 'TA': 'adventure'},
     );
     expect(pending.pack.bookNames['SCR'], 'Test Screen');
+  });
+
+  testWidgets('the SRD is a book while no books are imported', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
+    final book = srdBook(srd);
+    expect(book.chapters.map((c) => c.name), containsAll(['Playing the Game', 'Classes', 'Spells', 'Conditions']));
+    final state = AppState(Storage(Directory.systemTemp.createTempSync('bk')), srd, [], []);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (c, child) => AppScope(state: state, child: child!),
+        home: const BooksScreen(),
+      ),
+    );
+    expect(find.text('Rulebooks (1)'), findsOneWidget);
+    await tester.tap(find.text('System Reference Document 5.2.1'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Spells'));
+    await tester.tap(find.text('Spells'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('F'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('F'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Fireball'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    // Once a book is imported, it replaces the SRD in the list.
+    final pack = (FiveToolsImporter()..addFile('book-tb.json', _book)).build(id: 'x', name: 'x');
+    final withBook = AppState(Storage(Directory.systemTemp.createTempSync('bk')), srd, [pack], []);
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        builder: (c, child) => AppScope(state: withBook, child: child!),
+        home: const BooksScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('System Reference Document 5.2.1'), findsNothing);
   });
 }
