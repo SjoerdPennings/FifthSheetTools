@@ -996,17 +996,21 @@ class FiveToolsImporter {
     final chapters = <BookChapter>[];
     for (final ch in data.whereType<Map>()) {
       final name = stripTags(_str(ch['name']));
-      final sections = <(String, String)>[];
-      final opening = <Object?>[];
+      // Unnamed entries (text, images, maps) stay with the section before
+      // them, or form the chapter's opening page.
+      final parts = <(String, List<Object?>)>[('', [])];
       for (final e in (ch['entries'] as List? ?? const [])) {
         if (e is Map && e['name'] != null && (e['type'] == 'section' || e['type'] == 'entries')) {
-          sections.add((stripTags(_str(e['name'])), entriesToMarkdownWithLinks(e['entries'])));
+          parts.add((stripTags(_str(e['name'])), [e['entries']]));
         } else {
-          opening.add(e);
+          parts.last.$2.add(e);
         }
       }
-      final intro = entriesToMarkdownWithLinks(opening);
-      if (intro.isNotEmpty) sections.insert(0, ('', intro));
+      final sections = <(String, String)>[];
+      for (final (title, entries) in parts) {
+        final text = entriesToMarkdownWithLinks(entries);
+        if (title.isNotEmpty || text.isNotEmpty) sections.add((title, text));
+      }
       if (sections.isNotEmpty) chapters.add(BookChapter(name, sections));
     }
     if (chapters.isEmpty) return null;

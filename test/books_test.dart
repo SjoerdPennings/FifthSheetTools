@@ -46,6 +46,13 @@ final _book = {
               'name': 'Spell Slots',
               'entries': ['Slots refresh after a Long Rest.'],
             },
+            {
+              'type': 'image',
+              'imageType': 'map',
+              'href': {'type': 'internal', 'path': 'book/TB/tower.png'},
+              'title': 'The {@b Wizard} Tower',
+              'credit': 'Someone',
+            },
           ],
         },
       ],
@@ -121,6 +128,43 @@ void main() {
     await tester.tapOnText(find.textRange.ofSubstring('about slots'));
     await tester.pumpAndSettle();
     expect(find.text('Page 5 of 5'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('book images and maps show from the image source', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
+    final pack = (FiveToolsImporter()..addFile('book-tb.json', _book)).build(id: 'x', name: 'x');
+    expect(
+      pack.books.single.chapters[1].sections.last.$2,
+      contains('![Map: The Wizard Tower || Someone](img:book%2FTB%2Ftower.png/0)'),
+    );
+    final images = Directory.systemTemp.createTempSync('img');
+    // A 1x1 PNG at <source>/img/book/TB/tower.png.
+    File('${images.path}/img/book/TB/tower.png')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        ),
+      );
+    final state = AppState(Storage(Directory.systemTemp.createTempSync('bk')), srd, [pack], []);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (c, child) => AppScope(state: state, child: child!),
+        home: const BookReaderScreen(bookId: 'tb|book', chapter: 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('set an image source'), findsOneWidget);
+    expect(find.textContaining('Map: The Wizard Tower'), findsOneWidget);
+    expect(find.textContaining('Art: Someone'), findsOneWidget);
+    state.setImageSource(images.path);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('set an image source'), findsNothing);
+    expect(find.byType(Image), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

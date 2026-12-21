@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/compendium.dart';
+import 'book_images.dart';
 import 'links.dart';
 import 'widgets.dart';
 
@@ -14,7 +15,16 @@ class BooksScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final books = AppScope.of(context).data.books;
     return Scaffold(
-      appBar: AppBar(title: const Text('Books')),
+      appBar: AppBar(
+        title: const Text('Books'),
+        actions: [
+          IconButton(
+            tooltip: 'Image source',
+            icon: const Icon(Icons.image_outlined),
+            onPressed: () => editImageSource(context),
+          ),
+        ],
+      ),
       body: books.isEmpty
           ? const Center(
               child: Padding(
@@ -179,7 +189,11 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         Text(chapter.name, style: t.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
         if (sectionName.isNotEmpty) Text(sectionName, style: t.headlineSmall),
         const SizedBox(height: 16),
-        MarkdownText(text, onLink: (target) => _follow(b, target)),
+        MarkdownText(
+          text,
+          onLink: (target) => _follow(b, target),
+          imageBuilder: (target, caption) => BookImage(target, caption),
+        ),
       ],
     );
 
@@ -197,6 +211,11 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
           appBar: AppBar(
             title: Text(b.name, overflow: TextOverflow.ellipsis),
             actions: [
+              IconButton(
+                tooltip: 'Image source',
+                icon: const Icon(Icons.image_outlined),
+                onPressed: () => editImageSource(context),
+              ),
               if (!wide)
                 IconButton(
                   tooltip: 'Contents',

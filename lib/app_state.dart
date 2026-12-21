@@ -85,6 +85,16 @@ class AppState extends ChangeNotifier {
     _saveSettingsAndRebuild();
   }
 
+  /// Where book images come from: a folder or web address holding the
+  /// external source's `img` folder (or that folder itself). Empty: not set.
+  String get imageSource => settings['imageSource']?.toString() ?? '';
+
+  void setImageSource(String value) {
+    settings['imageSource'] = value.trim();
+    storage.saveSettings(settings);
+    notifyListeners();
+  }
+
   void _saveSettingsAndRebuild() {
     storage.saveSettings(settings);
     _rebuild();

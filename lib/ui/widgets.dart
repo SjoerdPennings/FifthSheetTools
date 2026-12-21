@@ -12,7 +12,13 @@ class MarkdownText extends StatelessWidget {
   /// Called with a link target (`fst:…`, `book:…`, `url:…`) when a link is
   /// tapped. Without it, links show as plain text.
   final void Function(String target)? onLink;
-  const MarkdownText(this.text, {super.key, this.onLink});
+
+  /// Builds `![caption](img:…)` lines (book images and maps). Without it,
+  /// those lines are left out.
+  final Widget Function(String target, String caption)? imageBuilder;
+  const MarkdownText(this.text, {super.key, this.onLink, this.imageBuilder});
+
+  static final _imagePattern = RegExp(r'^!\[([^\]]*)\]\((img:[^)\s]+)\)$');
 
   static final _linkPattern = RegExp(r'\[([^\]]+)\]\(((?:fst|book|url):[^)\s]*)\)');
 
@@ -74,6 +80,15 @@ class MarkdownText extends StatelessWidget {
       } else {
         for (final l in lines) {
           final trimmed = l.trimLeft();
+          final image = _imagePattern.firstMatch(trimmed.trimRight());
+          if (image != null) {
+            if (imageBuilder != null) {
+              children.add(
+                Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: imageBuilder!(image[2]!, image[1]!)),
+              );
+            }
+            continue;
+          }
           final bullet = trimmed.startsWith('- ') || trimmed.startsWith('* ');
           // "## Heading" lines (from SRD rules text) render as bold lines.
           final heading = RegExp(r'^#{1,6}\s+').firstMatch(trimmed);
