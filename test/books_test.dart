@@ -181,4 +181,72 @@ void main() {
     state.setImageSource('/home/me/img');
     expect(state.imageSource, '/home/me/img');
   });
+
+  testWidgets('links open other books and adventures at the linked heading', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
+    final pack =
+        (FiveToolsImporter()
+              ..addFile('book-tb.json', _book)
+              ..addFile('adventure-ta.json', {
+                'adventureData': [
+                  {
+                    'id': 'TA',
+                    'source': 'TA',
+                    'data': [
+                      {
+                        'type': 'section',
+                        'name': 'Part 1',
+                        'entries': [
+                          'Start here.',
+                          {
+                            'type': 'entries',
+                            'name': 'The Cave',
+                            'entries': [
+                              for (var i = 0; i < 60; i++) 'Filler paragraph $i.',
+                              {
+                                'type': 'entries',
+                                'name': 'Deep Pool',
+                                'entries': ['The water is cold.'],
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              })
+              ..addFile('book-tc.json', {
+                'data': [
+                  {
+                    'type': 'section',
+                    'name': 'Intro',
+                    'entries': ['See {@adventure the pool|TA|0|Deep Pool} or {@book dice|TB|0|Dice}.'],
+                  },
+                ],
+              }))
+            .build(id: 'x', name: 'x');
+    expect(pack.books.where((b) => b.adventure).map((b) => b.id), ['ta|book']);
+    final state = AppState(Storage(Directory.systemTemp.createTempSync('bk')), srd, [pack], []);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (c, child) => AppScope(state: state, child: child!),
+        home: const BooksScreen(),
+      ),
+    );
+    expect(find.text('Adventures'), findsOneWidget);
+    expect(find.text('Sourcebooks'), findsOneWidget);
+    await tester.tap(find.text('TC'));
+    await tester.pumpAndSettle();
+    await tester.tapOnText(find.textRange.ofSubstring('the pool'));
+    await tester.pumpAndSettle();
+    // The adventure opened on The Cave, scrolled down to Deep Pool.
+    expect(find.text('The Cave'), findsOneWidget);
+    expect(find.textContaining('The water is cold.'), findsOneWidget);
+    expect(tester.getTopLeft(find.textContaining('Deep Pool')).dy, lessThan(900));
+    expect(tester.takeException(), isNull);
+  });
 }

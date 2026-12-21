@@ -16,7 +16,12 @@ class MarkdownText extends StatelessWidget {
   /// Builds `![caption](img:…)` lines (book images and maps). Without it,
   /// those lines are left out.
   final Widget Function(String target, String caption)? imageBuilder;
-  const MarkdownText(this.text, {super.key, this.onLink, this.imageBuilder});
+
+  /// A heading to mark with [anchorKey] (its first bold line), so a reader
+  /// can scroll to it.
+  final String? anchor;
+  final Key? anchorKey;
+  const MarkdownText(this.text, {super.key, this.onLink, this.imageBuilder, this.anchor, this.anchorKey});
 
   static final _imagePattern = RegExp(r'^!\[([^\]]*)\]\((img:[^)\s]+)\)$');
 
@@ -72,6 +77,8 @@ class MarkdownText extends StatelessWidget {
     final link = Theme.of(context).colorScheme.primary;
     final blocks = text.trim().split(RegExp(r'\n\s*\n'));
     final children = <Widget>[];
+    final anchorText = anchor == null || anchor!.isEmpty ? null : '**${anchor!.toLowerCase()}';
+    var anchored = false;
     for (final block in blocks) {
       final lines = block.split('\n').where((l) => l.trim().isNotEmpty).toList();
       if (lines.isEmpty) continue;
@@ -102,8 +109,11 @@ class MarkdownText extends StatelessWidget {
               children: spans(content, style, onLink: onLink, linkColor: link),
             ),
           );
+          final isAnchor = !anchored && anchorText != null && content.trimLeft().toLowerCase().startsWith(anchorText);
+          if (isAnchor) anchored = true;
           children.add(
             Padding(
+              key: isAnchor ? anchorKey : null,
               padding: const EdgeInsets.only(bottom: 4),
               child: bullet
                   ? Row(

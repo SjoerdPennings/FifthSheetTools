@@ -650,13 +650,17 @@ class BookDef extends Entry {
   @override
   final String id, name, source;
   final List<BookChapter> chapters;
-  BookDef({required this.id, required this.name, required this.source, required this.chapters});
+
+  /// An adventure rather than a sourcebook.
+  final bool adventure;
+  BookDef({required this.id, required this.name, required this.source, required this.chapters, this.adventure = false});
 
   factory BookDef.fromJson(Map<String, dynamic> j) => BookDef(
     id: _str(j['id']),
     name: _str(j['name']),
     source: _str(j['source']),
     chapters: ((j['chapters'] as List?) ?? []).map((e) => BookChapter.fromJson(Map<String, dynamic>.from(e))).toList(),
+    adventure: j['adventure'] == true,
   );
 
   Map<String, dynamic> toJson() => {
@@ -664,6 +668,7 @@ class BookDef extends Entry {
     'name': name,
     'source': source,
     'chapters': chapters.map((c) => c.toJson()).toList(),
+    if (adventure) 'adventure': true,
   };
 }
 

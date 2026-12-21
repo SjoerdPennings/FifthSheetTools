@@ -336,7 +336,7 @@ class GitHubDownloader {
           wanted[name] = e.$2!;
         }
       });
-      for (final sub in const ['class', 'spells', 'book']) {
+      for (final sub in const ['class', 'spells', 'book', 'adventure']) {
         if (top[sub]?.$1 != 'dir') continue;
         final listing = await _list(r, ref, '$base/$sub') ?? const {};
         listing.forEach((name, e) {

@@ -30,11 +30,11 @@ Future<void> openReference(
     return;
   }
   if (scheme == 'book') {
-    onBook(
-      '${parts[0].toLowerCase()}|book',
-      int.tryParse(parts.length > 1 ? parts[1] : ''),
-      parts.length > 2 ? parts[2] : '',
-    );
+    final chapter = parts.length > 1 ? parts[1] : '';
+    var header = parts.length > 2 ? parts[2] : '';
+    // Some links name the place instead of giving a chapter number.
+    if (header.isEmpty && int.tryParse(chapter) == null) header = chapter;
+    onBook('${parts[0].toLowerCase()}|book', int.tryParse(chapter), header);
     return;
   }
 
