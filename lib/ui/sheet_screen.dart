@@ -7,6 +7,7 @@ import 'build_tab.dart';
 import 'home_screen.dart' show exportCharacter, exportFoundry;
 import 'level_up_screen.dart';
 import 'rest_dialogs.dart';
+import 'rules_lookup_screen.dart';
 import 'sheet_tabs.dart';
 import 'widgets.dart';
 
@@ -120,8 +121,12 @@ class _SheetScreenState extends State<SheetScreen> {
       onSelected: (v) {
         if (v == 'export') exportCharacter(context, c);
         if (v == 'foundry') exportFoundry(context, c);
+        if (v == 'rules') {
+          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RulesLookupScreen()));
+        }
       },
       itemBuilder: (_) => const [
+        PopupMenuItem(value: 'rules', child: Text('Rules lookup')),
         PopupMenuItem(value: 'export', child: Text('Export to file…')),
         PopupMenuItem(value: 'foundry', child: Text('Export for Foundry VTT…')),
       ],

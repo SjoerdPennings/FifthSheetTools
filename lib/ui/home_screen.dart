@@ -9,7 +9,11 @@ import '../models/character.dart';
 import 'sheet_screen.dart';
 import 'sources_screen.dart';
 import 'widgets.dart';
+import 'books_screen.dart';
+import 'rules_lookup_screen.dart';
 import 'wizard_screen.dart';
+import '../update/app_updater.dart';
+import '../update/update_ui.dart';
 
 const characterTypes = XTypeGroup(label: 'Character sheet', extensions: [characterFileExtension, 'json']);
 
@@ -107,7 +111,7 @@ class HomeScreen extends StatelessWidget {
     showAboutDialog(
       context: context,
       applicationName: 'FifthSheetTools',
-      applicationVersion: '0.1.0',
+      applicationVersion: currentBuild > 0 ? '0.1.0 (build $currentBuild)' : '0.1.0 (built by hand)',
       applicationLegalese: 'For D&D 5th edition (2024 rules).',
       children: [
         const SizedBox(height: 16),
@@ -144,6 +148,22 @@ class HomeScreen extends StatelessWidget {
             tooltip: 'Game data',
             icon: const Icon(Icons.menu_book_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen())),
+          ),
+          IconButton(
+            tooltip: 'Books',
+            icon: const Icon(Icons.auto_stories_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BooksScreen())),
+          ),
+          IconButton(
+            tooltip: 'Rules lookup',
+            icon: const Icon(Icons.manage_search),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RulesLookupScreen())),
+          ),
+          IconButton(
+            tooltip: 'Check for app updates',
+            icon: const Icon(Icons.system_update_alt),
+            onPressed: () => checkForAppUpdate(context),
           ),
           IconButton(tooltip: 'About', icon: const Icon(Icons.info_outline), onPressed: () => _about(context)),
         ],
