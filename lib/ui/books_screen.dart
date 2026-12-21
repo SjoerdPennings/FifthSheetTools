@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/compendium.dart';
+import 'links.dart';
 import 'widgets.dart';
 
 /// The full text of imported books.
@@ -49,7 +50,11 @@ class BooksScreen extends StatelessWidget {
 /// contents beside it on wide screens and in a drawer on phones.
 class BookReaderScreen extends StatefulWidget {
   final String bookId;
-  const BookReaderScreen({super.key, required this.bookId});
+
+  /// Where to open: a chapter index and, optionally, a section name.
+  final int? chapter;
+  final String header;
+  const BookReaderScreen({super.key, required this.bookId, this.chapter, this.header = ''});
 
   @override
   State<BookReaderScreen> createState() => _BookReaderScreenState();
@@ -57,7 +62,44 @@ class BookReaderScreen extends StatefulWidget {
 
 class _BookReaderScreenState extends State<BookReaderScreen> {
   int _page = 0;
+  bool _placed = false;
   final _scaffold = GlobalKey<ScaffoldState>();
+
+  /// The page for a chapter index and section name (the chapter's first
+  /// page when the section isn't found).
+  int? _pageFor(BookDef b, int? chapter, String header) {
+    if (chapter == null || chapter < 0 || chapter >= b.chapters.length) return null;
+    final pages = _pages(b);
+    final sections = b.chapters[chapter].sections;
+    var s = header.isEmpty ? 0 : sections.indexWhere((x) => x.$1.toLowerCase() == header.toLowerCase());
+    if (s < 0) {
+      // The header may be a sub-heading inside a section's text.
+      s = sections.indexWhere((x) => x.$2.toLowerCase().contains(header.toLowerCase()));
+    }
+    return pages.indexOf((chapter, s < 0 ? 0 : s));
+  }
+
+  void _follow(BookDef current, String target) => openReference(
+    context,
+    target,
+    onBook: (bookId, chapter, header) {
+      if (bookId == current.id) {
+        final page = _pageFor(current, chapter, header);
+        if (page != null) setState(() => _page = page);
+        return;
+      }
+      final exists = AppScope.of(context).data.books.any((b) => b.id == bookId);
+      if (!exists) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That book isn\'t imported.')));
+        return;
+      }
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => BookReaderScreen(bookId: bookId, chapter: chapter, header: header),
+        ),
+      );
+    },
+  );
 
   BookDef? get _book {
     for (final b in AppScope.of(context).data.books) {
@@ -118,6 +160,10 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
       );
     }
     final pages = _pages(b);
+    if (!_placed) {
+      _placed = true;
+      _page = _pageFor(b, widget.chapter, widget.header) ?? 0;
+    }
     if (_page >= pages.length) _page = pages.length - 1;
     final (c, s) = pages[_page];
     final chapter = b.chapters[c];
@@ -133,7 +179,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         Text(chapter.name, style: t.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
         if (sectionName.isNotEmpty) Text(sectionName, style: t.headlineSmall),
         const SizedBox(height: 16),
-        MarkdownText(text),
+        MarkdownText(text, onLink: (target) => _follow(b, target)),
       ],
     );
 
