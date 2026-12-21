@@ -167,6 +167,13 @@ class FiveToolsImporter {
     _items.addAll(list('baseitem'));
     _items.addAll(list('item'));
     _books.addAll(list('bookData'));
+    // Some book files hold only {"data": [...]}; the code comes from the file name (book-tdcsr.json).
+    final bookFile = RegExp(r'^book-(.+)\.json$').firstMatch(fileName.split('/').last.split('\\').last);
+    if (json['bookData'] == null && json['data'] is List && bookFile != null) {
+      final code = bookFile[1]!.toUpperCase();
+      _books.add({'id': code, 'source': code, 'data': json['data']});
+      count++;
+    }
     for (final (key, category) in const [
       ('condition', 'Condition'),
       ('disease', 'Disease'),
