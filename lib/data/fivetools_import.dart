@@ -1000,12 +1000,12 @@ class FiveToolsImporter {
       final opening = <Object?>[];
       for (final e in (ch['entries'] as List? ?? const [])) {
         if (e is Map && e['name'] != null && (e['type'] == 'section' || e['type'] == 'entries')) {
-          sections.add((stripTags(_str(e['name'])), entriesToMarkdown(e['entries'])));
+          sections.add((stripTags(_str(e['name'])), entriesToMarkdownWithLinks(e['entries'])));
         } else {
           opening.add(e);
         }
       }
-      final intro = entriesToMarkdown(opening);
+      final intro = entriesToMarkdownWithLinks(opening);
       if (intro.isNotEmpty) sections.insert(0, ('', intro));
       if (sections.isNotEmpty) chapters.add(BookChapter(name, sections));
     }

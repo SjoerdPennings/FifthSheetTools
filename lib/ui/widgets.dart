@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,28 +8,62 @@ import '../data/compendium.dart';
 /// "- " bullets and "|" tables.
 class MarkdownText extends StatelessWidget {
   final String text;
-  const MarkdownText(this.text, {super.key});
 
-  static List<InlineSpan> spans(String s, TextStyle? base) {
+  /// Called with a link target (`fst:…`, `book:…`, `url:…`) when a link is
+  /// tapped. Without it, links show as plain text.
+  final void Function(String target)? onLink;
+  const MarkdownText(this.text, {super.key, this.onLink});
+
+  static final _linkPattern = RegExp(r'\[([^\]]+)\]\(((?:fst|book|url):[^)\s]*)\)');
+
+  static List<InlineSpan> spans(String s, TextStyle? base, {void Function(String)? onLink, Color? linkColor}) {
     final out = <InlineSpan>[];
-    final parts = s.split('**');
-    for (var i = 0; i < parts.length; i++) {
-      if (parts[i].isEmpty) continue;
-      out.add(
-        TextSpan(
-          text: parts[i],
-          style: i.isOdd
-              ? base?.copyWith(fontWeight: FontWeight.bold) ?? const TextStyle(fontWeight: FontWeight.bold)
-              : base,
-        ),
-      );
+    void plain(String text) {
+      final parts = text.split('**');
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].isEmpty) continue;
+        out.add(
+          TextSpan(
+            text: parts[i],
+            style: i.isOdd
+                ? base?.copyWith(fontWeight: FontWeight.bold) ?? const TextStyle(fontWeight: FontWeight.bold)
+                : base,
+          ),
+        );
+      }
     }
+
+    var at = 0;
+    for (final m in _linkPattern.allMatches(s)) {
+      plain(s.substring(at, m.start));
+      final label = m[1]!.replaceAll('**', '');
+      if (onLink == null) {
+        out.add(TextSpan(text: label, style: base));
+      } else {
+        final target = m[2]!;
+        out.add(
+          TextSpan(
+            text: label,
+            style: (base ?? const TextStyle()).copyWith(
+              color: linkColor,
+              decoration: TextDecoration.underline,
+              decorationColor: linkColor,
+            ),
+            recognizer: TapGestureRecognizer()..onTap = () => onLink(target),
+            mouseCursor: SystemMouseCursors.click,
+          ),
+        );
+      }
+      at = m.end;
+    }
+    plain(s.substring(at));
     return out;
   }
 
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium;
+    final link = Theme.of(context).colorScheme.primary;
     final blocks = text.trim().split(RegExp(r'\n\s*\n'));
     final children = <Widget>[];
     for (final block in blocks) {
@@ -47,7 +82,11 @@ class MarkdownText extends StatelessWidget {
               : heading != null
               ? '**${trimmed.substring(heading.end)}**'
               : l;
-          final rich = Text.rich(TextSpan(children: spans(content, style)));
+          final rich = Text.rich(
+            TextSpan(
+              children: spans(content, style, onLink: onLink, linkColor: link),
+            ),
+          );
           children.add(
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -94,9 +133,15 @@ class MarkdownText extends StatelessWidget {
                 for (var c = 0; c < width; c++)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Text(
-                      c < rows[i].length ? rows[i][c].replaceAll('**', '') : '',
-                      style: i == 0 ? const TextStyle(fontWeight: FontWeight.bold) : null,
+                    child: Text.rich(
+                      TextSpan(
+                        children: spans(
+                          c < rows[i].length ? rows[i][c].replaceAll('**', '') : '',
+                          i == 0 ? const TextStyle(fontWeight: FontWeight.bold) : null,
+                          onLink: onLink,
+                          linkColor: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
                     ),
                   ),
               ],

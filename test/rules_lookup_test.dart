@@ -13,18 +13,27 @@ void main() {
   final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
 
   test('conditions, actions and variant rules are imported', () {
-    final pack = (FiveToolsImporter()
-          ..addFile('conditionsdiseases.json', {
-            'condition': [
-              {'name': 'Dazed', 'source': 'XPHB', 'entries': ['You can\'t take reactions.']},
-            ],
-          })
-          ..addFile('actions.json', {
-            'action': [
-              {'name': 'Dash', 'source': 'XPHB', 'entries': ['Extra movement.']},
-            ],
-          }))
-        .build(id: 'x', name: 'x');
+    final pack =
+        (FiveToolsImporter()
+              ..addFile('conditionsdiseases.json', {
+                'condition': [
+                  {
+                    'name': 'Dazed',
+                    'source': 'XPHB',
+                    'entries': ['You can\'t take reactions.'],
+                  },
+                ],
+              })
+              ..addFile('actions.json', {
+                'action': [
+                  {
+                    'name': 'Dash',
+                    'source': 'XPHB',
+                    'entries': ['Extra movement.'],
+                  },
+                ],
+              }))
+            .build(id: 'x', name: 'x');
     expect(pack.rules.map((r) => '${r.category}: ${r.name}'), ['Condition: Dazed', 'Action: Dash']);
     expect(srd.rules.where((r) => r.category == 'Condition').length, greaterThanOrEqualTo(15));
   });
@@ -34,10 +43,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final state = AppState(Storage(Directory.systemTemp.createTempSync('rl')), srd, [], []);
-    await tester.pumpWidget(MaterialApp(
-      builder: (c, child) => AppScope(state: state, child: child!),
-      home: const RulesLookupScreen(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (c, child) => AppScope(state: state, child: child!),
+        home: const RulesLookupScreen(),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Conditions'));
     await tester.pumpAndSettle();

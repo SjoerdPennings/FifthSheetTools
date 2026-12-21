@@ -20,15 +20,32 @@ final _book = {
           'name': 'Chapter 1: Basics',
           'entries': [
             'Welcome to the book.',
-            {'type': 'section', 'name': 'Dice', 'entries': ['Roll a {@dice d20}.']},
-            {'type': 'section', 'name': 'Turns', 'entries': ['Take turns.']},
+            {
+              'type': 'section',
+              'name': 'Dice',
+              'entries': ['Roll a {@dice d20}.'],
+            },
+            {
+              'type': 'section',
+              'name': 'Turns',
+              'entries': ['Take turns.'],
+            },
+            {
+              'type': 'section',
+              'name': 'Links',
+              'entries': ['Cast {@spell Fireball|XPHB} or read {@book about slots|TB|1|Spell Slots}.'],
+            },
           ],
         },
         {
           'type': 'section',
           'name': 'Chapter 2: Magic',
           'entries': [
-            {'type': 'entries', 'name': 'Spell Slots', 'entries': ['Slots refresh after a Long Rest.']},
+            {
+              'type': 'entries',
+              'name': 'Spell Slots',
+              'entries': ['Slots refresh after a Long Rest.'],
+            },
           ],
         },
       ],
@@ -41,7 +58,7 @@ void main() {
     final pack = (FiveToolsImporter()..addFile('book-tb.json', _book)).build(id: 'x', name: 'x');
     final b = pack.books.single;
     expect(b.chapters.map((c) => c.name), ['Chapter 1: Basics', 'Chapter 2: Magic']);
-    expect(b.chapters.first.sections.map((s) => s.$1), ['', 'Dice', 'Turns']);
+    expect(b.chapters.first.sections.map((s) => s.$1), ['', 'Dice', 'Turns', 'Links']);
     expect(b.chapters.first.sections[1].$2, contains('d20'));
     expect(AppState.wantedDataFile('book/book-xphb.json'), isTrue);
   });
@@ -54,13 +71,15 @@ void main() {
       final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
       final pack = (FiveToolsImporter()..addFile('book-tb.json', _book)).build(id: 'x', name: 'x');
       final state = AppState(Storage(Directory.systemTemp.createTempSync('bk')), srd, [pack], []);
-      await tester.pumpWidget(MaterialApp(
-        builder: (c, child) => AppScope(state: state, child: child!),
-        home: const BooksScreen(),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (c, child) => AppScope(state: state, child: child!),
+          home: const BooksScreen(),
+        ),
+      );
       await tester.tap(find.text('TB'));
       await tester.pumpAndSettle();
-      expect(find.text('Page 1 of 4'), findsOneWidget);
+      expect(find.text('Page 1 of 5'), findsOneWidget);
       await tester.tap(find.byTooltip('Next page'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Roll a d20'), findsOneWidget);
@@ -72,9 +91,36 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Spell Slots'));
       await tester.pumpAndSettle();
-      expect(find.text('Page 4 of 4'), findsOneWidget);
+      expect(find.text('Page 5 of 5'), findsOneWidget);
       expect(find.textContaining('Long Rest'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('links in book text open entries and jump to sections', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
+    final pack = (FiveToolsImporter()..addFile('book-tb.json', _book)).build(id: 'x', name: 'x');
+    expect(pack.books.single.chapters.first.sections[3].$2, contains('[Fireball](fst:spell/Fireball/XPHB)'));
+    final state = AppState(Storage(Directory.systemTemp.createTempSync('bk')), srd, [pack], []);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (c, child) => AppScope(state: state, child: child!),
+        home: const BookReaderScreen(bookId: 'tb|book', chapter: 0, header: 'Links'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Page 4 of 5'), findsOneWidget);
+    await tester.tapOnText(find.textRange.ofSubstring('Fireball'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('8d6'), findsWidgets);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.tapOnText(find.textRange.ofSubstring('about slots'));
+    await tester.pumpAndSettle();
+    expect(find.text('Page 5 of 5'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

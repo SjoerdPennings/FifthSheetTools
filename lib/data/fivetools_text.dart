@@ -16,9 +16,43 @@ String stripTags(String input) {
   return s;
 }
 
+/// While true (only when converting book text), references become links
+/// written as `[text](fst:kind/name/source)`, `[text](book:ID/chapter/header)`
+/// or `[text](url:...)`, which MarkdownText can make tappable.
+bool _links = false;
+
+/// Tags that point at something the app can look up.
+const linkKinds = {
+  'spell', 'item', 'condition', 'status', 'disease', 'action', 'variantrule', //
+  'feat', 'class', 'background', 'race', 'species',
+};
+
+String? _link(String tag, List<String> parts) {
+  String enc(String s) => Uri.encodeComponent(s.trim());
+  final first = parts.first.trim();
+  if (tag == 'link') {
+    final url = parts.length > 1 ? parts[1].trim() : first;
+    return '[$first](url:${enc(url)})';
+  }
+  if (tag == 'book' || tag == 'adventure') {
+    if (parts.length < 2) return null;
+    final chapter = parts.length > 2 ? parts[2].trim() : '';
+    final header = parts.length > 3 ? parts[3].trim() : '';
+    return '[$first](book:${enc(parts[1])}/${enc(chapter)}/${enc(header)})';
+  }
+  if (!linkKinds.contains(tag)) return null;
+  final source = parts.length > 1 ? parts[1].trim() : '';
+  final display = parts.length > 2 && parts[2].trim().isNotEmpty ? parts[2].trim() : first;
+  return '[$display](fst:$tag/${enc(first)}/${enc(source)})';
+}
+
 String _renderTag(String tag, String body) {
   final parts = body.split('|');
   final first = parts.first.trim();
+  if (_links) {
+    final link = _link(tag, parts);
+    if (link != null) return link;
+  }
   switch (tag) {
     case 'b':
     case 'bold':
@@ -95,6 +129,16 @@ String _attackType(String s) {
 }
 
 /// Renders a 5e.tools entries value (string, list or object) to markdown.
+/// Like [entriesToMarkdown], but keeps references as links (for book text).
+String entriesToMarkdownWithLinks(Object? entries) {
+  _links = true;
+  try {
+    return entriesToMarkdown(entries);
+  } finally {
+    _links = false;
+  }
+}
+
 String entriesToMarkdown(Object? entries) {
   final buf = StringBuffer();
   _render(entries, buf, 0);
