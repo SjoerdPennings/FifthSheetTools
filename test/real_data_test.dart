@@ -91,4 +91,64 @@ void main() {
     skip: dir == null ? 'Set FIVETOOLS_DATA to a 5e.tools data folder' : false,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  test('links between real books and adventures lead somewhere', () async {
+    final files = (await AppState.findDataFiles(dir!))
+        .where((f) => f.contains('/book/') || f.contains('/adventure/'))
+        .toList();
+    expect(files.any((f) => f.contains('/adventure/')), isTrue);
+    final importer = FiveToolsImporter();
+    for (final f in files) {
+      importer.addFile(f, jsonDecode(File(f).readAsStringSync()));
+    }
+    final books = {for (final b in importer.build(id: 'x', name: 'x').books) b.id: b};
+    var ok = 0, missingBook = 0, sectionOnly = 0, badChapter = 0, notFound = 0;
+    final link = RegExp(r'\]\(book:([^)]*)\)');
+    for (final b in books.values) {
+      for (final c in b.chapters) {
+        for (final (_, text) in c.sections) {
+          for (final m in link.allMatches(text)) {
+            final parts = m[1]!.split('/').map(Uri.decodeComponent).toList();
+            final target = books['${parts[0].toLowerCase()}|book'];
+            if (target == null) {
+              missingBook++;
+              continue;
+            }
+            final ch = int.tryParse(parts[1]);
+            if (ch == null && parts[1].isNotEmpty) {
+              // A place name instead of a chapter number: searched for in the whole book.
+              final name = '**${parts[1].toLowerCase()}';
+              target.chapters.any((c) => c.sections.any((s) => s.$2.toLowerCase().contains(name)))
+                  ? sectionOnly++
+                  : notFound++;
+              continue;
+            }
+            if (ch != null && ch >= target.chapters.length) {
+              badChapter++;
+              // ignore: avoid_print
+              print('bad chapter: ${b.id} -> ${m[1]} (${target.chapters.length} chapters)');
+              continue;
+            }
+            final header = parts[2].toLowerCase();
+            if (ch == null || header.isEmpty || target.chapters[ch].sections.any((s) => s.$1.toLowerCase() == header)) {
+              ok++;
+            } else if (target.chapters[ch].sections.any((s) => s.$2.toLowerCase().contains('**$header'))) {
+              sectionOnly++;
+            } else {
+              notFound++;
+              // ignore: avoid_print
+              if (notFound < 15) print('heading not found: ${b.id} -> ${m[1]}');
+            }
+          }
+        }
+      }
+    }
+    // ignore: avoid_print
+    print(
+      '${books.length} books/adventures (${books.values.where((b) => b.adventure).length} adventures); '
+      'links: $ok exact, $sectionOnly to a heading inside a page, $badChapter bad chapter, '
+      '$notFound heading not found, $missingBook to books not in this data',
+    );
+    expect(badChapter, 0);
+  }, skip: dir == null ? 'Set FIVETOOLS_DATA to a 5e.tools data folder' : false);
 }

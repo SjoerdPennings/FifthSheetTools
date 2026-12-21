@@ -20,6 +20,11 @@ class GitHubRepo {
 
   String get label => '$owner/$repo${ref != null ? '@$ref' : ''}${path.isNotEmpty ? '/$path' : ''}';
 
+  /// Where the repository's files are served from, e.g. for book images
+  /// (the default branch when the link names none).
+  String get rawBase =>
+      ['https://raw.githubusercontent.com', owner, repo, ref ?? 'HEAD', if (path.isNotEmpty) path].join('/');
+
   /// Reads a github.com link (also "owner/repo"). Returns null if it isn't one.
   static GitHubRepo? parse(String input) {
     var s = input.trim();
@@ -331,7 +336,7 @@ class GitHubDownloader {
           wanted[name] = e.$2!;
         }
       });
-      for (final sub in const ['class', 'spells', 'book']) {
+      for (final sub in const ['class', 'spells', 'book', 'adventure']) {
         if (top[sub]?.$1 != 'dir') continue;
         final listing = await _list(r, ref, '$base/$sub') ?? const {};
         listing.forEach((name, e) {

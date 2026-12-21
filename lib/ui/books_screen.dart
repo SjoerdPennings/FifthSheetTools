@@ -3,47 +3,75 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/compendium.dart';
+import 'book_images.dart';
 import 'links.dart';
 import 'widgets.dart';
 
-/// The full text of imported books.
+/// The full text of imported books, in tabs for rulebooks, adventures and
+/// accessories (DM screens, cookbooks…).
 class BooksScreen extends StatelessWidget {
   const BooksScreen({super.key});
+
+  static const _icons = {'rules': Icons.menu_book, 'adventure': Icons.map_outlined, 'accessory': Icons.style_outlined};
 
   @override
   Widget build(BuildContext context) {
     final books = AppScope.of(context).data.books;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Books')),
-      body: books.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'No book text yet. Import the "book" folder (book/book-*.json) from external sources on the '
-                  'Game data screen, or pick homebrew books that contain book text.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(8),
-              children: [
-                for (final b in books)
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.menu_book),
-                      title: Text(b.name),
-                      subtitle: Text('${b.source} · ${b.chapters.length} chapters'),
-                      onTap: () =>
-                          Navigator.of(context)
-                              .push(MaterialPageRoute<void>(builder: (_) => BookReaderScreen(bookId: b.id))),
-                    ),
-                  ),
-              ],
+    return DefaultTabController(
+      length: bookCategories.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Books'),
+          actions: [
+            IconButton(
+              tooltip: 'Image source',
+              icon: const Icon(Icons.image_outlined),
+              onPressed: () => editImageSource(context),
             ),
+          ],
+          bottom: TabBar(
+            tabs: [
+              for (final MapEntry(:key, :value) in bookCategories.entries)
+                Tab(text: '$value (${books.where((b) => b.category == key).length})'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            for (final category in bookCategories.keys) _list(context, books.where((b) => b.category == category)),
+          ],
+        ),
+      ),
     );
   }
+
+  Widget _list(BuildContext context, Iterable<BookDef> books) => books.isEmpty
+      ? const Center(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Text(
+              'Nothing here yet. Import the "book" and "adventure" folders from external sources on the '
+              'Game data screen, or pick homebrew books that contain book text.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        )
+      : ListView(
+          padding: const EdgeInsets.all(8),
+          children: [
+            for (final b in books)
+              Card(
+                child: ListTile(
+                  leading: Icon(_icons[b.category] ?? Icons.menu_book),
+                  title: Text(b.name),
+                  subtitle: Text('${b.source} · ${b.chapters.length} chapters'),
+                  onTap: () =>
+                      Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => BookReaderScreen(bookId: b.id))),
+                ),
+              ),
+          ],
+        );
 }
 
 /// Reads a book page by page (one section per page), with the table of
@@ -65,18 +93,42 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
   bool _placed = false;
   final _scaffold = GlobalKey<ScaffoldState>();
 
-  /// The page for a chapter index and section name (the chapter's first
-  /// page when the section isn't found).
+  /// A heading inside the page to scroll to once it is shown.
+  String? _anchor;
+  final _anchorKey = GlobalKey();
+
+  /// The page for a chapter index and heading: a section of that name, or
+  /// the page whose text has that heading; else the chapter's first page.
+  /// Without a chapter, the whole book is searched for the heading.
   int? _pageFor(BookDef b, int? chapter, String header) {
-    if (chapter == null || chapter < 0 || chapter >= b.chapters.length) return null;
+    final hasChapter = chapter != null && chapter >= 0 && chapter < b.chapters.length;
+    final h = header.toLowerCase();
+    if (!hasChapter && h.isEmpty) return null;
     final pages = _pages(b);
-    final sections = b.chapters[chapter].sections;
-    var s = header.isEmpty ? 0 : sections.indexWhere((x) => x.$1.toLowerCase() == header.toLowerCase());
-    if (s < 0) {
-      // The header may be a sub-heading inside a section's text.
-      s = sections.indexWhere((x) => x.$2.toLowerCase().contains(header.toLowerCase()));
+    final chapters = hasChapter ? [chapter] : [for (var c = 0; c < b.chapters.length; c++) c];
+    final tests = <bool Function((String, String))>[
+      (x) => x.$1.toLowerCase() == h,
+      (x) => x.$2.toLowerCase().contains('**$h'),
+      (x) => x.$2.toLowerCase().contains(h),
+    ];
+    if (h.isNotEmpty) {
+      for (final test in tests) {
+        for (final c in chapters) {
+          final s = b.chapters[c].sections.indexWhere(test);
+          if (s >= 0) return pages.indexOf((c, s));
+        }
+      }
     }
-    return pages.indexOf((chapter, s < 0 ? 0 : s));
+    return hasChapter ? pages.indexOf((chapter, 0)) : null;
+  }
+
+  void _scrollToAnchor() {
+    if (_anchor == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _anchorKey.currentContext;
+      _anchor = null;
+      if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.05);
+    });
   }
 
   void _follow(BookDef current, String target) => openReference(
@@ -85,7 +137,14 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
     onBook: (bookId, chapter, header) {
       if (bookId == current.id) {
         final page = _pageFor(current, chapter, header);
-        if (page != null) setState(() => _page = page);
+        if (page != null) {
+          setState(() {
+            _page = page;
+            _anchor = header.isEmpty ? null : header;
+          });
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"$header" isn\'t in this book.')));
+        }
         return;
       }
       final exists = AppScope.of(context).data.books.any((b) => b.id == bookId);
@@ -163,12 +222,14 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
     if (!_placed) {
       _placed = true;
       _page = _pageFor(b, widget.chapter, widget.header) ?? 0;
+      if (widget.header.isNotEmpty) _anchor = widget.header;
     }
     if (_page >= pages.length) _page = pages.length - 1;
     final (c, s) = pages[_page];
     final chapter = b.chapters[c];
     final (sectionName, text) = chapter.sections[s];
     final wide = MediaQuery.sizeOf(context).width > 900;
+    _scrollToAnchor();
     final t = Theme.of(context).textTheme;
 
     final page = ListView(
@@ -179,7 +240,13 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         Text(chapter.name, style: t.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
         if (sectionName.isNotEmpty) Text(sectionName, style: t.headlineSmall),
         const SizedBox(height: 16),
-        MarkdownText(text, onLink: (target) => _follow(b, target)),
+        MarkdownText(
+          text,
+          onLink: (target) => _follow(b, target),
+          anchor: _anchor,
+          anchorKey: _anchorKey,
+          imageBuilder: (target, caption) => BookImage(target, caption),
+        ),
       ],
     );
 
@@ -197,6 +264,11 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
           appBar: AppBar(
             title: Text(b.name, overflow: TextOverflow.ellipsis),
             actions: [
+              IconButton(
+                tooltip: 'Image source',
+                icon: const Icon(Icons.image_outlined),
+                onPressed: () => editImageSource(context),
+              ),
               if (!wide)
                 IconButton(
                   tooltip: 'Contents',

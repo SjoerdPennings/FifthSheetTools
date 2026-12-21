@@ -167,11 +167,12 @@ class FiveToolsImporter {
     _items.addAll(list('baseitem'));
     _items.addAll(list('item'));
     _books.addAll(list('bookData'));
+    _books.addAll(list('adventureData').map((a) => {...a, '_adventure': true}));
     // Some book files hold only {"data": [...]}; the code comes from the file name (book-tdcsr.json).
-    final bookFile = RegExp(r'^book-(.+)\.json$').firstMatch(fileName.split('/').last.split('\\').last);
-    if (json['bookData'] == null && json['data'] is List && bookFile != null) {
-      final code = bookFile[1]!.toUpperCase();
-      _books.add({'id': code, 'source': code, 'data': json['data']});
+    final bookFile = RegExp(r'^(book|adventure)-(.+)\.json$').firstMatch(fileName.split('/').last.split('\\').last);
+    if (json['bookData'] == null && json['adventureData'] == null && json['data'] is List && bookFile != null) {
+      final code = bookFile[2]!.toUpperCase();
+      _books.add({'id': code, 'source': code, 'data': json['data'], '_adventure': bookFile[1] == 'adventure'});
       count++;
     }
     for (final (key, category) in const [
@@ -996,20 +997,30 @@ class FiveToolsImporter {
     final chapters = <BookChapter>[];
     for (final ch in data.whereType<Map>()) {
       final name = stripTags(_str(ch['name']));
-      final sections = <(String, String)>[];
-      final opening = <Object?>[];
+      // Unnamed entries (text, images, maps) stay with the section before
+      // them, or form the chapter's opening page.
+      final parts = <(String, List<Object?>)>[('', [])];
       for (final e in (ch['entries'] as List? ?? const [])) {
         if (e is Map && e['name'] != null && (e['type'] == 'section' || e['type'] == 'entries')) {
-          sections.add((stripTags(_str(e['name'])), entriesToMarkdownWithLinks(e['entries'])));
+          parts.add((stripTags(_str(e['name'])), [e['entries']]));
         } else {
-          opening.add(e);
+          parts.last.$2.add(e);
         }
       }
-      final intro = entriesToMarkdownWithLinks(opening);
-      if (intro.isNotEmpty) sections.insert(0, ('', intro));
+      final sections = <(String, String)>[];
+      for (final (title, entries) in parts) {
+        final text = entriesToMarkdownWithLinks(entries);
+        if (title.isNotEmpty || text.isNotEmpty) sections.add((title, text));
+      }
       if (sections.isNotEmpty) chapters.add(BookChapter(name, sections));
     }
     if (chapters.isEmpty) return null;
-    return BookDef(id: '${source.toLowerCase()}|book', name: source, source: source, chapters: chapters);
+    return BookDef(
+      id: '${source.toLowerCase()}|book',
+      name: source,
+      source: source,
+      chapters: chapters,
+      category: b['_adventure'] == true ? 'adventure' : 'rules',
+    );
   }
 }

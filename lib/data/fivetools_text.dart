@@ -214,7 +214,13 @@ void _render(Object? e, StringBuffer out, int depth) {
       final ref = (e['classFeature'] ?? e['subclassFeature'] ?? e['optionalfeature'] ?? e['feat'] ?? '').toString();
       out.write('- ${ref.split('|').first}\n');
     case 'image':
+      if (_links) _image(e, out);
     case 'gallery':
+      if (_links) {
+        for (final img in (e['images'] as List?) ?? const []) {
+          if (img is Map) _image(img, out);
+        }
+      }
     case 'hr':
       break;
     default:
@@ -262,4 +268,26 @@ String _abilityList(Object? v) {
   };
   final list = (v as List?)?.map((a) => names[a] ?? a.toString()).toList() ?? [];
   return list.join(' or ');
+}
+
+/// Book images and maps become their own line:
+/// `![caption || credit](img:<encoded path or URL>/<max width>)`.
+/// Internal paths are relative to the external source's `img` folder.
+void _image(Map e, StringBuffer out) {
+  final href = e['href'];
+  if (href is! Map) return;
+  final where = href['type'] == 'external' ? href['url']?.toString() : href['path']?.toString();
+  if (where == null || where.isEmpty) return;
+  String clean(Object? v) => v == null
+      ? ''
+      : stripTags(v.toString())
+            .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!)
+            .replaceAll('**', '')
+            .replaceAll(RegExp(r'[\[\]\n|]'), ' ')
+            .trim();
+  var caption = clean(e['title']);
+  if (e['imageType'] == 'map' || e['imageType'] == 'mapPlayer') caption = caption.isEmpty ? 'Map' : 'Map: $caption';
+  final credit = clean(e['credit']);
+  final maxWidth = (e['maxWidth'] as num?)?.toInt() ?? 0;
+  out.write('![$caption${credit.isEmpty ? '' : ' || $credit'}](img:${Uri.encodeComponent(where)}/$maxWidth)\n\n');
 }
