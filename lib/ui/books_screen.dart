@@ -7,62 +7,71 @@ import 'book_images.dart';
 import 'links.dart';
 import 'widgets.dart';
 
-/// The full text of imported books.
+/// The full text of imported books, in tabs for rulebooks, adventures and
+/// accessories (DM screens, cookbooks…).
 class BooksScreen extends StatelessWidget {
   const BooksScreen({super.key});
+
+  static const _icons = {'rules': Icons.menu_book, 'adventure': Icons.map_outlined, 'accessory': Icons.style_outlined};
 
   @override
   Widget build(BuildContext context) {
     final books = AppScope.of(context).data.books;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Books'),
-        actions: [
-          IconButton(
-            tooltip: 'Image source',
-            icon: const Icon(Icons.image_outlined),
-            onPressed: () => editImageSource(context),
-          ),
-        ],
-      ),
-      body: books.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'No book text yet. Import the "book" or "adventure" folder from external sources on the '
-                  'Game data screen, or pick homebrew books that contain book text.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(8),
-              children: [
-                for (final adventure in const [false, true])
-                  if (books.any((b) => b.adventure == adventure)) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-                      child: Text(
-                        adventure ? 'Adventures' : 'Sourcebooks',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                    for (final b in books.where((b) => b.adventure == adventure)) _tile(context, b),
-                  ],
-              ],
+    return DefaultTabController(
+      length: bookCategories.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Books'),
+          actions: [
+            IconButton(
+              tooltip: 'Image source',
+              icon: const Icon(Icons.image_outlined),
+              onPressed: () => editImageSource(context),
             ),
+          ],
+          bottom: TabBar(
+            tabs: [
+              for (final MapEntry(:key, :value) in bookCategories.entries)
+                Tab(text: '$value (${books.where((b) => b.category == key).length})'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            for (final category in bookCategories.keys) _list(context, books.where((b) => b.category == category)),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _tile(BuildContext context, BookDef b) => Card(
-    child: ListTile(
-      leading: Icon(b.adventure ? Icons.map_outlined : Icons.menu_book),
-      title: Text(b.name),
-      subtitle: Text('${b.source} · ${b.chapters.length} chapters'),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BookReaderScreen(bookId: b.id))),
-    ),
-  );
+  Widget _list(BuildContext context, Iterable<BookDef> books) => books.isEmpty
+      ? const Center(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Text(
+              'Nothing here yet. Import the "book" and "adventure" folders from external sources on the '
+              'Game data screen, or pick homebrew books that contain book text.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        )
+      : ListView(
+          padding: const EdgeInsets.all(8),
+          children: [
+            for (final b in books)
+              Card(
+                child: ListTile(
+                  leading: Icon(_icons[b.category] ?? Icons.menu_book),
+                  title: Text(b.name),
+                  subtitle: Text('${b.source} · ${b.chapters.length} chapters'),
+                  onTap: () =>
+                      Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => BookReaderScreen(bookId: b.id))),
+                ),
+              ),
+          ],
+        );
 }
 
 /// Reads a book page by page (one section per page), with the table of

@@ -1020,7 +1020,7 @@ class FiveToolsImporter {
       name: source,
       source: source,
       chapters: chapters,
-      adventure: b['_adventure'] == true,
+      category: b['_adventure'] == true ? 'adventure' : 'rules',
     );
   }
 }

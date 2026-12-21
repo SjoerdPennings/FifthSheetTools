@@ -254,10 +254,24 @@ class AppState extends ChangeNotifier {
         }
       }
       final built = importer.build(id: 'tmp', name: 'tmp');
-      final fromFiles = {...importer.metaNames, ..._readBookNames(paths)};
+      final (fileNames, groups) = _readBookNames(paths);
+      final fromFiles = {...importer.metaNames, ...fileNames};
+      // Sort books into rulebooks, adventures and accessories.
+      final json = built.toJson();
+      for (final b in (json['books'] as List? ?? const []).whereType<Map>()) {
+        final group = groups[b['source']];
+        if (b['category'] != 'adventure' && group != null) {
+          final category = group == 'adventure' ? 'adventure' : bookCategoryForGroup(group);
+          if (category == 'rules') {
+            b.remove('category');
+          } else {
+            b['category'] = category;
+          }
+        }
+      }
       final names = {for (final s in built.sourceCounts.keys) s: sourceName(s, fromFiles)};
       final pack = SourcePack.fromJson(
-        built.toJson()
+        json
           ..['bookNames'] = names
           ..['partnered'] = importer.metaPartnered.toList()
           // Files that describe their own sources in _meta are homebrew; the
@@ -268,9 +282,10 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  /// Book names from books.json and adventures.json next to the picked
+  /// Book names and groups (core, screen, recipe…; "adventure" for
+  /// adventures) from books.json and adventures.json next to the picked
   /// files (or in the data folder above them).
-  static Map<String, String> _readBookNames(List<String> paths) {
+  static (Map<String, String>, Map<String, String>) _readBookNames(List<String> paths) {
     final dirs = <String>{};
     for (final path in paths) {
       var d = p.dirname(path);
@@ -280,6 +295,7 @@ class AppState extends ChangeNotifier {
       }
     }
     final out = <String, String>{};
+    final groups = <String, String>{};
     for (final d in dirs) {
       for (final (file, key) in const [('books.json', 'book'), ('adventures.json', 'adventure')]) {
         final f = File(p.join(d, file));
@@ -289,11 +305,12 @@ class AppState extends ChangeNotifier {
           for (final b in list.whereType<Map>()) {
             final src = b['source']?.toString() ?? b['id']?.toString();
             if (src != null && b['name'] != null) out[src] = b['name'].toString();
+            if (src != null) groups[src] = key == 'adventure' ? 'adventure' : b['group']?.toString() ?? '';
           }
         } catch (_) {}
       }
     }
-    return out;
+    return (out, groups);
   }
 
   /// Stores the chosen books from a pending import on this device. Official

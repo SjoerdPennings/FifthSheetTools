@@ -237,8 +237,9 @@ void main() {
         home: const BooksScreen(),
       ),
     );
-    expect(find.text('Adventures'), findsOneWidget);
-    expect(find.text('Sourcebooks'), findsOneWidget);
+    expect(find.text('Rulebooks (2)'), findsOneWidget);
+    expect(find.text('Adventures (1)'), findsOneWidget);
+    expect(find.text('Accessories (0)'), findsOneWidget);
     await tester.tap(find.text('TC'));
     await tester.pumpAndSettle();
     await tester.tapOnText(find.textRange.ofSubstring('the pool'));
@@ -248,5 +249,49 @@ void main() {
     expect(find.textContaining('The water is cold.'), findsOneWidget);
     expect(tester.getTopLeft(find.textContaining('Deep Pool')).dy, lessThan(900));
     expect(tester.takeException(), isNull);
+  });
+
+  test('books are sorted into rulebooks, adventures and accessories', () async {
+    final dir = Directory.systemTemp.createTempSync('cat');
+    File('${dir.path}/books.json').writeAsStringSync(
+      jsonEncode({
+        'book': [
+          {'id': 'TB', 'source': 'TB', 'name': 'Test Book', 'group': 'core'},
+          {'id': 'SCR', 'source': 'SCR', 'name': 'Test Screen', 'group': 'screen'},
+        ],
+      }),
+    );
+    File('${dir.path}/adventures.json').writeAsStringSync(
+      jsonEncode({
+        'adventure': [
+          {'id': 'TA', 'source': 'TA', 'name': 'Test Adventure', 'group': 'supplement'},
+        ],
+      }),
+    );
+    Map<String, dynamic> book(String name) => {
+      'data': [
+        {
+          'type': 'section',
+          'name': name,
+          'entries': ['Text.'],
+        },
+      ],
+    };
+    final files = {
+      'book/book-tb.json': book('One'),
+      'book/book-scr.json': book('Screen'),
+      'adventure/adventure-ta.json': book('Start'),
+    };
+    files.forEach(
+      (path, json) => (File('${dir.path}/$path')..createSync(recursive: true)).writeAsStringSync(jsonEncode(json)),
+    );
+    final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
+    final state = AppState(Storage(Directory.systemTemp.createTempSync('bk')), srd, [], []);
+    final pending = await state.readFiveTools(await AppState.findDataFiles(dir.path));
+    expect(
+      {for (final b in pending.pack.books) b.source: b.category},
+      {'TB': 'rules', 'SCR': 'accessory', 'TA': 'adventure'},
+    );
+    expect(pending.pack.bookNames['SCR'], 'Test Screen');
   });
 }

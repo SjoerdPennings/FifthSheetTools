@@ -646,21 +646,42 @@ class RuleDef extends Entry {
 }
 
 /// The full text of a book, as chapters made of sections.
+/// Book kinds, as tabs on the Books screen.
+const bookCategories = {'rules': 'Rulebooks', 'adventure': 'Adventures', 'accessory': 'Accessories'};
+
+/// The category for a book's "group" in the external source's books.json
+/// (DM screens, cookbooks and crafting books are accessories).
+String bookCategoryForGroup(String? group) => switch (group) {
+  'screen' || 'recipe' || 'homecraft' || 'deck' || 'accessory' => 'accessory',
+  _ => 'rules',
+};
+
 class BookDef extends Entry {
   @override
   final String id, name, source;
   final List<BookChapter> chapters;
 
-  /// An adventure rather than a sourcebook.
-  final bool adventure;
-  BookDef({required this.id, required this.name, required this.source, required this.chapters, this.adventure = false});
+  /// What kind of book: see [bookCategories].
+  final String category;
+  BookDef({
+    required this.id,
+    required this.name,
+    required this.source,
+    required this.chapters,
+    this.category = 'rules',
+  });
+
+  bool get adventure => category == 'adventure';
+
+  BookDef copyWith({String? name, String? category}) =>
+      BookDef(id: id, name: name ?? this.name, source: source, chapters: chapters, category: category ?? this.category);
 
   factory BookDef.fromJson(Map<String, dynamic> j) => BookDef(
     id: _str(j['id']),
     name: _str(j['name']),
     source: _str(j['source']),
     chapters: ((j['chapters'] as List?) ?? []).map((e) => BookChapter.fromJson(Map<String, dynamic>.from(e))).toList(),
-    adventure: j['adventure'] == true,
+    category: j['category']?.toString() ?? (j['adventure'] == true ? 'adventure' : 'rules'),
   );
 
   Map<String, dynamic> toJson() => {
@@ -668,7 +689,7 @@ class BookDef extends Entry {
     'name': name,
     'source': source,
     'chapters': chapters.map((c) => c.toJson()).toList(),
-    if (adventure) 'adventure': true,
+    if (category != 'rules') 'category': category,
   };
 }
 
@@ -939,7 +960,7 @@ class Compendium {
       for (final e in p.books) {
         // Show the book's full name rather than its code.
         _books[e.id] = e.name == e.source && p.bookNames[e.source] != null
-            ? BookDef(id: e.id, name: p.bookNames[e.source]!, source: e.source, chapters: e.chapters)
+            ? e.copyWith(name: p.bookNames[e.source])
             : e;
       }
     }
