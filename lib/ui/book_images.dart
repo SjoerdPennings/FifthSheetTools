@@ -129,13 +129,17 @@ Future<void> editImageSource(BuildContext context) async {
           children: [
             const Text(
               'Book text names its images and maps by their place in the external source\'s "img" folder. '
-              'Pick that folder (or the folder holding it) on this device, or enter the web address it is '
-              'served from. Images from homebrew with full web addresses show without this.',
+              'Pick that folder (or the folder holding it) on this device, or paste the link to a GitHub '
+              'repository of images (or another web address it is served from). Pictures then load when '
+              'you open their page. Images from homebrew with full web addresses show without this.',
             ),
             const SizedBox(height: 16),
             TextField(
               controller: controller,
-              decoration: const InputDecoration(labelText: 'Folder or web address', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Folder, GitHub link or web address',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 8),
             if (!Platform.isAndroid)

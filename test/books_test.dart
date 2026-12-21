@@ -5,6 +5,7 @@ import 'package:dnd_sheet/app_state.dart';
 import 'package:dnd_sheet/data/compendium.dart';
 import 'package:dnd_sheet/data/fivetools_import.dart';
 import 'package:dnd_sheet/data/storage.dart';
+import 'package:dnd_sheet/ui/book_images.dart';
 import 'package:dnd_sheet/ui/books_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -166,5 +167,18 @@ void main() {
     expect(find.textContaining('set an image source'), findsNothing);
     expect(find.byType(Image), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('a GitHub images repository becomes the image source', () {
+    final srd = SourcePack.fromJson(jsonDecode(File('assets/data/srd52.json').readAsStringSync()), builtIn: true);
+    final state = AppState(Storage(Directory.systemTemp.createTempSync('bk')), srd, [], []);
+    state.setImageSource('https://github.com/5etools-mirror-2/5etools-img');
+    expect(state.imageSource, 'https://raw.githubusercontent.com/5etools-mirror-2/5etools-img/HEAD');
+    expect(
+      resolveBookImage('book/XPHB/a b.webp', state.imageSource).toString(),
+      'https://raw.githubusercontent.com/5etools-mirror-2/5etools-img/HEAD/book/XPHB/a%20b.webp',
+    );
+    state.setImageSource('/home/me/img');
+    expect(state.imageSource, '/home/me/img');
   });
 }

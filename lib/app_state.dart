@@ -89,8 +89,13 @@ class AppState extends ChangeNotifier {
   /// external source's `img` folder (or that folder itself). Empty: not set.
   String get imageSource => settings['imageSource']?.toString() ?? '';
 
+  /// A github.com link (such as an images repository) becomes the address
+  /// its files are served from.
   void setImageSource(String value) {
-    settings['imageSource'] = value.trim();
+    var v = value.trim();
+    final repo = v.toLowerCase().contains('github.com/') ? GitHubRepo.parse(v) : null;
+    if (repo != null) v = repo.rawBase;
+    settings['imageSource'] = v;
     storage.saveSettings(settings);
     notifyListeners();
   }

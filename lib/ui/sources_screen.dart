@@ -62,11 +62,18 @@ class _SourcesScreenState extends State<SourcesScreen> {
   Future<(List<String>, Directory, bool, bool)?> _downloadFromGitHub() async {
     final messenger = ScaffoldMessenger.of(context);
     final ctrl = TextEditingController();
+    final images = TextEditingController(text: AppScope.of(context).imageSource);
     final repo = await showDialog<GitHubRepo>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
           final parsed = GitHubRepo.parse(ctrl.text);
+          final imagesText = images.text.trim();
+          final imagesOk =
+              imagesText.isEmpty ||
+              !imagesText.toLowerCase().contains('github.com') ||
+              GitHubRepo.parse(imagesText) != null;
+          final ready = parsed != null && imagesOk;
           return AlertDialog(
             title: const Text('Import from GitHub'),
             content: SizedBox(
@@ -90,8 +97,23 @@ class _SourcesScreenState extends State<SourcesScreen> {
                     ),
                     onChanged: (_) => setLocal(() {}),
                     onSubmitted: (_) {
-                      if (parsed != null) Navigator.pop(ctx, parsed);
+                      if (ready) Navigator.pop(ctx, parsed);
                     },
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: images,
+                    decoration: InputDecoration(
+                      labelText: 'Images repository (optional)',
+                      hintText: 'https://github.com/owner/images-repository',
+                      helperText:
+                          'For pictures and maps in book text. They load from GitHub when you open '
+                          'their page; nothing is downloaded up front.',
+                      helperMaxLines: 3,
+                      errorText: imagesOk ? null : 'That doesn\'t look like a GitHub repository link.',
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setLocal(() {}),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -108,16 +130,16 @@ class _SourcesScreenState extends State<SourcesScreen> {
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-              FilledButton(
-                onPressed: parsed == null ? null : () => Navigator.pop(ctx, parsed),
-                child: const Text('Download'),
-              ),
+              FilledButton(onPressed: ready ? () => Navigator.pop(ctx, parsed) : null, child: const Text('Download')),
             ],
           );
         },
       ),
     );
     if (repo == null) return null;
+    if (!mounted) return null;
+    final state = AppScope.of(context);
+    if (images.text.trim() != state.imageSource) state.setImageSource(images.text);
     setState(() {
       _busy = true;
       _status = 'Connecting to GitHub…';
