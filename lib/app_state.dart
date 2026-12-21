@@ -197,7 +197,17 @@ class AppState extends ChangeNotifier {
     if (r == 'class/$name') return name.startsWith('class-');
     if (r == 'spells/$name') return name.startsWith('spells-') || name == 'sources.json';
     if (r != name) return false;
-    return const {'races.json', 'backgrounds.json', 'feats.json', 'items.json', 'items-base.json'}.contains(name);
+    return const {
+      'races.json',
+      'backgrounds.json',
+      'feats.json',
+      'items.json',
+      'items-base.json',
+      // Rules text for the rules lookup.
+      'conditionsdiseases.json',
+      'actions.json',
+      'variantrules.json',
+    }.contains(name);
   }
 
   /// Finds the relevant JSON files inside a 5e.tools checkout or data folder.

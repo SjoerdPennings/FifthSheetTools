@@ -302,7 +302,44 @@ def build_items(items, weapons, armor):
     return sorted((e for _, e in best.values()), key=lambda e: e["name"])
 
 
+def fetch_all(url):
+    out = []
+    while url:
+        req = urllib.request.Request(url, headers={"User-Agent": "5e-sheet-srd-builder"})
+        with urllib.request.urlopen(req) as r:
+            page = json.load(r)
+        out += page["results"]
+        url = page.get("next")
+    return out
+
+
+def build_rules():
+    """Conditions and the core rules chapters (for the rules lookup)."""
+    out = []
+    for c in fetch_all("https://api.open5e.com/v2/conditions/?limit=100"):
+        for d in c.get("descriptions", []):
+            if d.get("document") == "srd-2024":
+                out.append({"id": ident(c["name"]), "name": c["name"], "source": SOURCE,
+                            "category": "Condition", "text": fix_text(d["desc"].strip())})
+    for r in fetch_all("https://api.open5e.com/v2/rules/?document__key=srd-2024&limit=100"):
+        chapter = r.get("ruleset", "").split("_", 1)[-1].replace("-", " ").title()
+        out.append({"id": f"{r['name'].lower()}|{chapter.lower()}|{SOURCE.lower()}", "name": r["name"],
+                    "source": SOURCE, "category": f"Rules: {chapter}", "text": fix_text(r["desc"].strip())})
+    return sorted(out, key=lambda e: (e["category"], e["name"]))
+
+
 def main():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, "assets", "data", "srd52.json")
+    if len(sys.argv) > 1 and sys.argv[1] == "--rules-only":
+        # Refresh only the rules text in the existing file.
+        with open(path, encoding="utf-8") as f:
+            out = json.load(f)
+        out["rules"] = build_rules()
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"wrote {path}: rules={len(out['rules'])}")
+        return
     local_dir = sys.argv[1] if len(sys.argv) > 1 else None
     data = {e: load(e, local_dir) for e in ENDPOINTS}
     out = {
@@ -320,9 +357,8 @@ def main():
         "feats": build_feats(data["feats"]),
         "spells": build_spells(data["spells"]),
         "items": build_items(data["items"], data["weapons"], data["armor"]),
+        "rules": [] if local_dir else build_rules(),
     }
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(root, "assets", "data", "srd52.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))

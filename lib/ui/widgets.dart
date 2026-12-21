@@ -38,8 +38,15 @@ class MarkdownText extends StatelessWidget {
         children.add(_table(context, lines));
       } else {
         for (final l in lines) {
-          final bullet = l.trimLeft().startsWith('- ');
-          final content = bullet ? l.trimLeft().substring(2) : l;
+          final trimmed = l.trimLeft();
+          final bullet = trimmed.startsWith('- ') || trimmed.startsWith('* ');
+          // "## Heading" lines (from SRD rules text) render as bold lines.
+          final heading = RegExp(r'^#{1,6}\s+').firstMatch(trimmed);
+          final content = bullet
+              ? trimmed.substring(2)
+              : heading != null
+              ? '**${trimmed.substring(heading.end)}**'
+              : l;
           final rich = Text.rich(TextSpan(children: spans(content, style)));
           children.add(
             Padding(

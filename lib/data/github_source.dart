@@ -126,6 +126,9 @@ const homebrewKinds = {
   'feat': 'Feats',
   'spell': 'Spells',
   'item': 'Items',
+  'condition': 'Conditions',
+  'action': 'Actions',
+  'variantrule': 'Rules',
 };
 
 class GitHubImportException implements Exception {

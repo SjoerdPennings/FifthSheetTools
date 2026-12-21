@@ -9,6 +9,7 @@ import '../models/character.dart';
 import 'sheet_screen.dart';
 import 'sources_screen.dart';
 import 'widgets.dart';
+import 'rules_lookup_screen.dart';
 import 'wizard_screen.dart';
 import '../update/app_updater.dart';
 import '../update/update_ui.dart';
@@ -146,6 +147,12 @@ class HomeScreen extends StatelessWidget {
             tooltip: 'Game data',
             icon: const Icon(Icons.menu_book_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen())),
+          ),
+          IconButton(
+            tooltip: 'Rules lookup',
+            icon: const Icon(Icons.manage_search),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RulesLookupScreen())),
           ),
           IconButton(
             tooltip: 'Check for app updates',

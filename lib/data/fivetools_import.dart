@@ -120,6 +120,9 @@ class FiveToolsImporter {
   final _feats = <Map<String, dynamic>>[];
   final _spells = <Map<String, dynamic>>[];
   final _items = <Map<String, dynamic>>[];
+
+  /// Rules text for the lookup: (category, entry).
+  final _rules = <(String, Map<String, dynamic>)>[];
   final _spellClasses = <String, Set<String>>{};
 
   /// Names and partnered flags from `_meta.sources` in homebrew-format files.
@@ -160,6 +163,15 @@ class FiveToolsImporter {
     _spells.addAll(list('spell'));
     _items.addAll(list('baseitem'));
     _items.addAll(list('item'));
+    for (final (key, category) in const [
+      ('condition', 'Condition'),
+      ('disease', 'Disease'),
+      ('status', 'Status'),
+      ('action', 'Action'),
+      ('variantrule', 'Variant rule'),
+    ]) {
+      _rules.addAll(list(key).map((e) => (category, e)));
+    }
 
     // spells/sources.json: {"XPHB": {"Fireball": {"class": [{"name": "Wizard", ...}]}}}
     if (count == 0 && json.values.every((v) => v is Map)) {
@@ -254,6 +266,17 @@ class FiveToolsImporter {
       feats: feats,
       spells: [...spells, ...stubs],
       items: items,
+      rules: [
+        for (final (category, r) in _rules)
+          if (r['name'] != null)
+            RuleDef(
+              id: '${_id(_str(r['name']), _str(r['source']))}|${category.toLowerCase()}',
+              name: _str(r['name']),
+              source: _str(r['source']),
+              category: r['ruleType'] == 'O' ? 'Optional rule' : category,
+              text: entriesToMarkdown(r['entries']),
+            ),
+      ],
     );
   }
 
