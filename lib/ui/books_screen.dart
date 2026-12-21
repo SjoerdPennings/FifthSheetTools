@@ -5,7 +5,16 @@ import '../app_state.dart';
 import '../data/compendium.dart';
 import 'book_images.dart';
 import 'links.dart';
+import 'srd_book.dart';
 import 'widgets.dart';
+
+/// The books to read: the imported ones, or the bundled SRD while none
+/// have been imported.
+List<BookDef> readableBooks(BuildContext context) {
+  final state = AppScope.of(context);
+  final books = state.data.books;
+  return books.isEmpty ? [srdBook(state.srd)] : books;
+}
 
 /// The full text of imported books, in tabs for rulebooks, adventures and
 /// accessories (DM screens, cookbooks…).
@@ -16,7 +25,7 @@ class BooksScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final books = AppScope.of(context).data.books;
+    final books = readableBooks(context);
     return DefaultTabController(
       length: bookCategories.length,
       child: Scaffold(
@@ -147,7 +156,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
         }
         return;
       }
-      final exists = AppScope.of(context).data.books.any((b) => b.id == bookId);
+      final exists = readableBooks(context).any((b) => b.id == bookId);
       if (!exists) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That book isn\'t imported.')));
         return;
@@ -161,7 +170,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
   );
 
   BookDef? get _book {
-    for (final b in AppScope.of(context).data.books) {
+    for (final b in readableBooks(context)) {
       if (b.id == widget.bookId) return b;
     }
     return null;
