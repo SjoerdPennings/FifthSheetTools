@@ -645,6 +645,47 @@ class RuleDef extends Entry {
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'source': source, 'category': category, 'text': text};
 }
 
+/// The full text of a book, as chapters made of sections.
+class BookDef extends Entry {
+  @override
+  final String id, name, source;
+  final List<BookChapter> chapters;
+  BookDef({required this.id, required this.name, required this.source, required this.chapters});
+
+  factory BookDef.fromJson(Map<String, dynamic> j) => BookDef(
+    id: _str(j['id']),
+    name: _str(j['name']),
+    source: _str(j['source']),
+    chapters: ((j['chapters'] as List?) ?? []).map((e) => BookChapter.fromJson(Map<String, dynamic>.from(e))).toList(),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'source': source,
+    'chapters': chapters.map((c) => c.toJson()).toList(),
+  };
+}
+
+class BookChapter {
+  final String name;
+
+  /// (section name, markdown text); the first may be the chapter's untitled opening.
+  final List<(String, String)> sections;
+  BookChapter(this.name, this.sections);
+
+  factory BookChapter.fromJson(Map<String, dynamic> j) => BookChapter(_str(j['name']), [
+    for (final s in (j['sections'] as List? ?? const []).whereType<Map>()) (_str(s['name']), _str(s['text'])),
+  ]);
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'sections': [
+      for (final (n, t) in sections) {'name': n, 'text': t},
+    ],
+  };
+}
+
 /// Information about one data source (one bundled or imported file).
 class SourceInfo {
   final String id;
@@ -665,6 +706,7 @@ class SourcePack {
   final List<SpellDef> spells;
   final List<ItemDef> items;
   final List<RuleDef> rules;
+  final List<BookDef> books;
 
   /// Where this pack is stored on disk (null for the bundled SRD).
   final String? path;
@@ -701,6 +743,7 @@ class SourcePack {
     this.spells = const [],
     this.items = const [],
     this.rules = const [],
+    this.books = const [],
     this.path,
     this.bookNames = const {},
     this.partnered = const {},
@@ -710,11 +753,19 @@ class SourcePack {
   });
 
   int get entryCount =>
-      classes.length + species.length + backgrounds.length + feats.length + spells.length + items.length + rules.length;
+      classes.length +
+      species.length +
+      backgrounds.length +
+      feats.length +
+      spells.length +
+      items.length +
+      rules.length +
+      books.length;
 
   /// The distinct book sources ("XPHB", "SRD5.2"...) found in this pack.
   Set<String> get bookSources => {
-    for (final e in <Entry>[...classes, ...species, ...backgrounds, ...feats, ...spells, ...items, ...rules]) e.source,
+    for (final e in <Entry>[...classes, ...species, ...backgrounds, ...feats, ...spells, ...items, ...rules, ...books])
+      e.source,
   };
 
   static List<T> _list<T>(Object? v, T Function(Map<String, dynamic>) f) =>
@@ -737,6 +788,7 @@ class SourcePack {
       spells: _list(j['spells'], SpellDef.fromJson),
       items: _list(j['items'], ItemDef.fromJson),
       rules: _list(j['rules'], RuleDef.fromJson),
+      books: _list(j['books'], BookDef.fromJson),
       path: path,
       bookNames: ((j['bookNames'] as Map?) ?? {}).map((k, v) => MapEntry(k.toString(), v.toString())),
       partnered: {...((j['partnered'] as List?) ?? []).map((e) => e.toString())},
@@ -777,6 +829,7 @@ class SourcePack {
       spells: spells.where((s) => s.level < 0 || k(s)).toList(),
       items: items.where(k).toList(),
       rules: rules.where(k).toList(),
+      books: books.where(k).toList(),
       bookNames: {for (final s in keep) s: bookNames[s] ?? s},
       partnered: partnered.intersection(keep),
       homebrew: homebrew.intersection(keep),
@@ -798,7 +851,7 @@ class SourcePack {
         add(s.source);
       }
     }
-    for (final e in <Entry>[...species, ...backgrounds, ...feats, ...items, ...rules]) {
+    for (final e in <Entry>[...species, ...backgrounds, ...feats, ...items, ...rules, ...books]) {
       add(e.source);
     }
     for (final s in spells) {
@@ -818,6 +871,7 @@ class SourcePack {
     'spells': spells.map((e) => e.toJson()).toList(),
     'items': items.map((e) => e.toJson()).toList(),
     if (rules.isNotEmpty) 'rules': rules.map((e) => e.toJson()).toList(),
+    if (books.isNotEmpty) 'books': books.map((e) => e.toJson()).toList(),
     if (bookNames.isNotEmpty) 'bookNames': bookNames,
     if (partnered.isNotEmpty) 'partnered': partnered.toList(),
     if (homebrew.isNotEmpty) 'homebrew': homebrew.toList(),
@@ -836,6 +890,7 @@ class Compendium {
   final Map<String, SpellDef> _spells = {};
   final Map<String, ItemDef> _items = {};
   final Map<String, RuleDef> _rules = {};
+  final Map<String, BookDef> _books = {};
 
   Compendium(this.packs) {
     for (final p in packs) {
@@ -875,6 +930,12 @@ class Compendium {
       }
       for (final e in p.rules) {
         _rules[e.id] = e;
+      }
+      for (final e in p.books) {
+        // Show the book's full name rather than its code.
+        _books[e.id] = e.name == e.source && p.bookNames[e.source] != null
+            ? BookDef(id: e.id, name: p.bookNames[e.source]!, source: e.source, chapters: e.chapters)
+            : e;
       }
     }
     _spellClassLists.forEach((id, names) {
@@ -930,6 +991,7 @@ class Compendium {
   List<SpellDef> get spells => _sorted(_spells.values);
   List<ItemDef> get items => _sorted(_items.values);
   List<RuleDef> get rules => _sorted(_rules.values);
+  List<BookDef> get books => _sorted(_books.values);
 
   ClassDef? classById(String? id) => _classes[id];
   SpeciesDef? speciesById(String? id) => _species[id];

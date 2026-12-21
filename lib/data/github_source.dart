@@ -129,6 +129,7 @@ const homebrewKinds = {
   'condition': 'Conditions',
   'action': 'Actions',
   'variantrule': 'Rules',
+  'bookData': 'Book text',
 };
 
 class GitHubImportException implements Exception {
@@ -330,7 +331,7 @@ class GitHubDownloader {
           wanted[name] = e.$2!;
         }
       });
-      for (final sub in const ['class', 'spells']) {
+      for (final sub in const ['class', 'spells', 'book']) {
         if (top[sub]?.$1 != 'dir') continue;
         final listing = await _list(r, ref, '$base/$sub') ?? const {};
         listing.forEach((name, e) {

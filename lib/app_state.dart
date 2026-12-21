@@ -196,6 +196,7 @@ class AppState extends ChangeNotifier {
     final name = p.basename(r);
     if (r == 'class/$name') return name.startsWith('class-');
     if (r == 'spells/$name') return name.startsWith('spells-') || name == 'sources.json';
+    if (r == 'book/$name') return name.startsWith('book-'); // full book text
     if (r != name) return false;
     return const {
       'races.json',

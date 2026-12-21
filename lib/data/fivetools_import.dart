@@ -121,6 +121,9 @@ class FiveToolsImporter {
   final _spells = <Map<String, dynamic>>[];
   final _items = <Map<String, dynamic>>[];
 
+  /// Full book text: bookData entries {id, source, data}.
+  final _books = <Map<String, dynamic>>[];
+
   /// Rules text for the lookup: (category, entry).
   final _rules = <(String, Map<String, dynamic>)>[];
   final _spellClasses = <String, Set<String>>{};
@@ -163,6 +166,7 @@ class FiveToolsImporter {
     _spells.addAll(list('spell'));
     _items.addAll(list('baseitem'));
     _items.addAll(list('item'));
+    _books.addAll(list('bookData'));
     for (final (key, category) in const [
       ('condition', 'Condition'),
       ('disease', 'Disease'),
@@ -266,6 +270,7 @@ class FiveToolsImporter {
       feats: feats,
       spells: [...spells, ...stubs],
       items: items,
+      books: [for (final b in _books) ?_buildBook(b)],
       rules: [
         for (final (category, r) in _rules)
           if (r['name'] != null)
@@ -972,5 +977,32 @@ class FiveToolsImporter {
           ?const {'arcane': 'focus-arcane', 'druid': 'focus-druidic', 'holy': 'focus-holy'}[_str(i['scfType'])],
       ],
     );
+  }
+
+  /// A book's sections become chapters; inside each chapter the named
+  /// sub-sections become pages, and anything before the first one is the
+  /// chapter's opening page.
+  BookDef? _buildBook(Map<String, dynamic> b) {
+    final data = b['data'];
+    if (data is! List) return null;
+    final source = _str(b['source'] ?? b['id']);
+    final chapters = <BookChapter>[];
+    for (final ch in data.whereType<Map>()) {
+      final name = stripTags(_str(ch['name']));
+      final sections = <(String, String)>[];
+      final opening = <Object?>[];
+      for (final e in (ch['entries'] as List? ?? const [])) {
+        if (e is Map && e['name'] != null && (e['type'] == 'section' || e['type'] == 'entries')) {
+          sections.add((stripTags(_str(e['name'])), entriesToMarkdown(e['entries'])));
+        } else {
+          opening.add(e);
+        }
+      }
+      final intro = entriesToMarkdown(opening);
+      if (intro.isNotEmpty) sections.insert(0, ('', intro));
+      if (sections.isNotEmpty) chapters.add(BookChapter(name, sections));
+    }
+    if (chapters.isEmpty) return null;
+    return BookDef(id: '${source.toLowerCase()}|book', name: source, source: source, chapters: chapters);
   }
 }
